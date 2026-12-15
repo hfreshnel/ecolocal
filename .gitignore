@@ -1,0 +1,31 @@
+
+# Secrets (OA_KEY, HF_TOKEN) — ne jamais committer
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Données produites par le pipeline (régénérables)
+data/
+logs/
+*.parquet
+evenements_bruts.jsonl
+quarantaine_evenements.jsonl
+
+# API et jeux de secours du kit, à copier localement si une API est indisponible
+secours/
+
+# Éditeurs / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Documents locaux non versionnés
+/documents_locaux/
