@@ -1,19 +1,21 @@
-# ECOLOCAL
+# ECOLOCAL — Riveo
 
 Projet de plateforme citoyenne pour la Métropole Rouen Normandie, conçu dans le cadre d’une réponse à un appel d’offres pédagogique.
 
 ## Concept retenu par notre agence
 
-ECOLOCAL permet aux citoyens de participer à des événements dans la Métropole et de s’y rendre en transports en commun ou avec les vélos Lovélo pour gagner des points. Ces points peuvent être convertis en bons d’achat utilisables dans des commerces alternatifs partenaires.
+ECOLOCAL permet aux citoyens de gagner des points en se rendant dans des zones de la Métropole en transports en commun ou avec les vélos Lovélo. La plateforme vérifie leur présence dans la zone, sans vérifier leur participation à un événement. Ces points peuvent être convertis en bons d’achat utilisables dans des commerces alternatifs partenaires.
 
-Des multiplicateurs de points sont appliqués en fonction de l’affluence de l’événement, pour toutes les personnes présentes. Le sens de variation du multiplicateur, ses seuils et son mode de calcul restent à définir.
+Des multiplicateurs de points sont appliqués aux utilisateurs ECOLOCAL éligibles présents dans la zone en fonction de l’affluence locale. Les passages vélo et les validations Astuce doivent servir d’indicateurs de cette affluence, que les personnes comptées participent ou non à un événement. Le sens de variation du multiplicateur, ses seuils et son mode de calcul restent à définir.
+
+La récompense porte sur la présence dans une zone et le déplacement avec un mode de transport éligible. Elle n’est conditionnée ni à l’entrée ni à la participation à un événement. Ce choix répond à la contrainte exprimée par l’agence : la municipalité ne doit pas faire la promotion d’événements privés par ce dispositif.
 
 Le parcours envisagé est le suivant :
 
-1. Découvrir un événement dans la Métropole.
+1. Identifier une zone de la Métropole sur la plateforme.
 2. S’y rendre en transports en commun ou avec Lovélo.
-3. Participer à l’événement et gagner des points.
-4. Bénéficier du multiplicateur lié à l’affluence.
+3. Faire valider sa présence dans la zone et son déplacement éligible pour gagner des points.
+4. Bénéficier du multiplicateur lié à l’affluence de la zone.
 5. Convertir ses points en bons d’achat dans les commerces alternatifs partenaires.
 
 Ce concept est décidé par l’agence. Les modalités de validation des déplacements et de la présence, ainsi que les règles d’attribution et de conversion des points, restent à préciser.
@@ -26,39 +28,48 @@ Le brief de la Métropole fixe trois objectifs :
 - Encourager l’engagement des habitants.
 - Inciter les commerces et les services à adopter des engagements responsables.
 
-À ces objectifs s’ajoute la valorisation des données publiques de la Métropole. Le concept proposé relie la participation aux événements, les déplacements en transports en commun ou à vélo et la consommation dans les commerces partenaires.
+À ces objectifs s’ajoute la valorisation des données publiques de la Métropole. Le concept proposé relie la présence dans les zones de la Métropole, les déplacements en transports en commun ou à vélo et la consommation dans les commerces partenaires.
 
 ## Données et usages envisagés
 
 | Source | Apport envisagé pour ECOLOCAL | État dans ce dépôt |
 |---|---|---|
-| OpenAgenda | Découvrir les événements : titre, dates, lieu, coordonnées et mots-clés | Collecteur et traitements repris du fil rouge |
-| Comptages vélo | Analyser les passages à proximité des événements et sur le territoire | Chargement et analyses SQL repris du fil rouge |
+| OpenAgenda | Contextualiser les zones susceptibles d’être fréquentées à partir des dates et lieux des événements, sans conditionner les récompenses à leur participation | Collecteur et traitements repris du fil rouge |
+| Comptages vélo | Mesurer les passages vélo pour contribuer à l’indicateur d’affluence des zones | Chargement et analyses SQL repris du fil rouge |
 | Lovélo — GBFS | Localiser les stations et consulter les vélos et places disponibles | Intégration à réaliser |
 | Astuce — GTFS / GTFS-RT | Informer sur les arrêts, lignes, horaires et informations en temps réel disponibles | Intégration à réaliser |
+| Validations Astuce | Mesurer les validations par arrêt, ligne et créneau horaire pour contribuer à l’indicateur d’affluence des zones | Accès, granularité, historique et fréquence de mise à jour à confirmer auprès de la Métropole |
 | Référentiels géographiques, dont la BAN | Rapprocher les adresses et les lieux | Outils de rapprochement repris du fil rouge |
 | Acteurs ESS et commerces alternatifs partenaires | Constituer l’annuaire et identifier les commerces acceptant les bons | Source, critères et modalités de gestion à définir |
 
-Les données publiques décrivent les événements et les services de mobilité. Elles ne suffisent pas à prouver qu’un citoyen a utilisé un transport ou participé à un événement : ces validations nécessitent un mécanisme dédié.
+Les données agrégées de comptage et de validation servent à caractériser l’affluence de la zone, sans chercher à rattacher les personnes comptées à un événement. Les validations Astuce ne sont pas fournies par les seules données GTFS / GTFS-RT décrites ici : leur accès doit être confirmé séparément. Les descentes et le nombre exact de personnes à bord ne sont pas nécessaires à cet usage.
 
-L’indice du fil rouge compare les passages vélo pendant un événement aux mêmes créneaux des quatre semaines précédentes. Il ne mesure pas directement le nombre de participants, leur mode de transport ni l’effet causal de l’événement. Son utilisation pour ECOLOCAL reste à décider ; il ne constitue pas à ce stade une règle de calcul des multiplicateurs.
+Ces données ne suffisent pas à prouver la présence d’un utilisateur ECOLOCAL dans une zone ou son utilisation d’un transport éligible : ces vérifications nécessitent des mécanismes dédiés, encore à définir.
+
+L’indice du fil rouge compare les passages vélo pendant un événement aux mêmes créneaux des quatre semaines précédentes. Il ne mesure pas directement le nombre de participants, leur mode de transport ni l’effet causal de l’événement. Cette comparaison peut servir de piste pour construire un indicateur d’affluence locale. Son adaptation aux zones ECOLOCAL et aux validations Astuce reste à définir ; elle ne constitue pas à ce stade une règle de calcul des multiplicateurs.
 
 ## Points à préciser
 
-- Validation de la présence à un événement et de l’utilisation des transports en commun ou de Lovélo.
-- Règles d’attribution des points et articulation entre participation et déplacement.
-- Définition de l’affluence, source de mesure, seuils et calcul des multiplicateurs.
+- Délimitation des zones et modalités de validation de la présence des utilisateurs dans ces zones.
+- Validation de l’utilisation des transports en commun ou de Lovélo et règles d’attribution des points.
+- Accès aux validations Astuce par arrêt, ligne et créneau horaire.
+- Définition de l’affluence locale à partir des comptages vélo et des validations Astuce, seuils et calcul des multiplicateurs.
 - Conversion des points en bons : valeur, conditions d’utilisation et durée de validité.
 - Définition et sélection des commerces alternatifs partenaires.
 - Financement des bons et modalités de prise en charge par les partenaires.
 - Données personnelles nécessaires, consentement et prévention des abus.
 - Périmètre du POC et critères de réussite.
 
+## Développement du POC Riveo
+
+L’application s’appelle **Riveo**. Son backend et son application Android sont regroupés dans [`dev/`](dev/README.md). Le mobile utilise Kotlin / Jetpack Compose avec une séparation en couches `domain`, `data` et `ui` ; le backend utilise Python / FastAPI. Les travaux de collecte restent séparés à la racine.
+
 ## État du dépôt
 
 Le dépôt contient actuellement le socle de collecte et de traitement récupéré du projet SQL « Les événements font-ils bouger la Métropole ? ». La plateforme citoyenne, les comptes utilisateurs, les points et les bons d’achat restent à développer.
 
 ```text
+dev/            Backend et application Android Riveo
 collecte/       Collecte OpenAgenda et référentiel BAN
 chargement/     Chargement et profilage des comptages vélo
 transform/      Nettoyage des événements

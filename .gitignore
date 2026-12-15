@@ -13,8 +13,8 @@ venv/
 .ipynb_checkpoints/
 
 # Données produites par le pipeline (régénérables)
-data/
-logs/
+/data/
+/logs/
 *.parquet
 evenements_bruts.jsonl
 quarantaine_evenements.jsonl
@@ -29,3 +29,15 @@ secours/
 
 # Documents locaux non versionnés
 /documents_locaux/
+
+# Développement Android
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Références graphiques locales du mobile
+/dev/mobile/ref/
