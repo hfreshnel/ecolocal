@@ -9,7 +9,7 @@ Riveo est le nom de l’application du projet ECOLOCAL. Le travail de développe
 
 Le domaine porte les modèles et les règles sans dépendre de l’interface ou des sources de données. Les repositories isolent les accès aux données. Le backend devra porter les règles faisant autorité pour les points et les bons.
 
-Ce premier socle expose `GET /health`. Le mobile affiche un accueil Riveo et vérifie la connexion au backend. Les zones, la présence, les déplacements, les multiplicateurs, les comptes et les bons ne sont pas encore implémentés. Aucun connecteur de collecte n’est ajouté ici.
+Le backend expose `GET /health` et est pris en charge séparément. Le [mobile Riveo](mobile/README.md) fonctionne désormais avec un mock local : carte OSM, événements et transports, lectures réelles QR/NFC, multiplicateurs fictifs, passages et solde persistants. Les comptes et les bons restent hors de ce POC. Aucun connecteur de collecte n’est ajouté ici.
 
 ## Backend
 
@@ -47,3 +47,7 @@ Identifiant Android provisoire : `fr.ecolocal.riveo` (`.debug` pour la variante 
 ## Fonctionnement métier retenu
 
 Les utilisateurs gagnent des points en se rendant dans des zones avec un transport éligible. La présence dans la zone est à vérifier ; la participation à un événement n’est pas demandée. L’affluence locale, mesurée à partir des données disponibles, détermine les multiplicateurs. Les points sont convertibles en bons dans les commerces alternatifs partenaires. Les seuils et mécanismes de vérification restent à définir.
+
+## Développement mobile en cours
+
+Le POC mobile est développé avec un mock local, indépendamment du backend pris en charge séparément. Le [guide mobile](mobile/README.md) décrit le lancement et les essais ; le [plan de développement](mobile/docs/plan-poc.md) décrit les lots : carte, événements et transports, lecture réelle QR/NFC, multiplicateurs et points simulés. Pour la démonstration, un QR quelconque confirme le passage dans la zone sélectionnée et un tag NFC quelconque valide le transport, sans vérification de leur contenu.

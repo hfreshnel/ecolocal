@@ -66,7 +66,7 @@ L’application s’appelle **Riveo**. Son backend et son application Android so
 
 ## État du dépôt
 
-Le dépôt contient actuellement le socle de collecte et de traitement récupéré du projet SQL « Les événements font-ils bouger la Métropole ? ». La plateforme citoyenne, les comptes utilisateurs, les points et les bons d’achat restent à développer.
+Le dépôt contient actuellement le socle de collecte et de traitement récupéré du projet SQL « Les événements font-ils bouger la Métropole ? ». Un POC mobile Riveo est disponible dans [`dev/mobile/`](dev/mobile/README.md), avec carte, données simulées, lectures QR/NFC et points persistants. Les comptes utilisateurs, les bons d’achat et le raccordement au backend restent à développer.
 
 ```text
 dev/            Backend et application Android Riveo

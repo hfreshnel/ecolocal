@@ -1,31 +1,19 @@
 package fr.ecolocal.riveo.ui
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import fr.ecolocal.riveo.domain.ApiHealthRepository
-import java.io.IOException
+import fr.ecolocal.riveo.domain.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import org.json.JSONException
 
-enum class ConnectionState { IDLE, CHECKING, CONNECTED, UNAVAILABLE }
-
-class RiveoViewModel(private val repository: ApiHealthRepository) : ViewModel() {
-    private val _connection = MutableStateFlow(ConnectionState.IDLE)
-    val connection = _connection.asStateFlow()
-
-    fun checkConnection() {
-        if (_connection.value == ConnectionState.CHECKING) return
-        _connection.value = ConnectionState.CHECKING
-        viewModelScope.launch {
-            _connection.value = try {
-                if (repository.isAvailable()) ConnectionState.CONNECTED else ConnectionState.UNAVAILABLE
-            } catch (_: IOException) {
-                ConnectionState.UNAVAILABLE
-            } catch (_: JSONException) {
-                ConnectionState.UNAVAILABLE
-            }
-        }
-    }
+/** Les écrans ne connaissent ni le stockage ni la future API. */
+class RiveoViewModel(private val repository: RiveoRepository) : ViewModel() {
+    val events = repository.events
+    val stops = repository.stops
+    private val _passages = MutableStateFlow(repository.passages())
+    val passages = _passages.asStateFlow()
+    fun begin(id: String) { repository.begin(id); refresh() }
+    fun validateQr(id: String) { repository.validateQr(id); refresh() }
+    fun validateNfc(id: String) { repository.validateNfc(id); refresh() }
+    fun reset() { repository.reset(); refresh() }
+    private fun refresh() { _passages.value = repository.passages() }
 }

@@ -1,0 +1,8 @@
+<resources>
+    <style name="RiveoScannerTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#4CAF7A</item>
+        <item name="android:statusBarColor">#12372A</item>
+        <item name="android:navigationBarColor">#12372A</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
