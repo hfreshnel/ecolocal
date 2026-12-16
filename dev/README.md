@@ -9,7 +9,7 @@ Riveo est le nom de l’application du projet ECOLOCAL. Le travail de développe
 
 Le domaine porte les modèles et les règles sans dépendre de l’interface ou des sources de données. Les repositories isolent les accès aux données. Le backend devra porter les règles faisant autorité pour les points et les bons.
 
-Le backend expose `GET /health` et est pris en charge séparément. Le [mobile Riveo](mobile/README.md) fonctionne désormais avec un mock local : carte OSM, événements et transports, lectures réelles QR/NFC, multiplicateurs fictifs, passages et solde persistants. Les comptes et les bons restent hors de ce POC. Aucun connecteur de collecte n’est ajouté ici.
+Le [backend](back/README.md) sert la carte (zones, événements, arrêts), vérifie les preuves d’un passage (badge NFC signé, QR tournant + GPS), calcule le multiplicateur d’affluence, tient les points et émet les bons d’achat ; il est testé sur une vraie base. Le [mobile Riveo](mobile/README.md) fonctionne désormais avec un mock local : carte OSM, événements et transports, lectures réelles QR/NFC, multiplicateurs fictifs, passages et solde persistants. Les comptes et les bons restent hors de ce POC. Aucun connecteur de collecte n’est ajouté ici.
 
 ## Backend
 
@@ -25,7 +25,7 @@ Documentation interactive : http://localhost:8000/docs
 
 Test de disponibilité : `curl http://localhost:8000/health`
 
-Le backend n’utilise pas encore de base de données ni le `.env` du pipeline.
+Le backend utilise une base PostgreSQL (Neon) dont l’adresse se donne par `RIVEO_ENV_FILE` : configuration, migrations, données de test et tests dans le [guide du backend](back/README.md).
 
 ## Mobile Android
 

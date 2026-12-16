@@ -1,0 +1,62 @@
+# Décisions et hypothèses du backend Riveo
+
+Chaque règle ci-dessous est appliquée dans le code. Les valeurs chiffrées sont des **réglages de
+départ** (`app/domain/rules.py`), pas des règles étudiées : elles se changent à un seul endroit.
+
+## 1. Ce qui est récompensé
+
+| # | Décision | Raison |
+|---|---|---|
+| D1 | La récompense porte sur la **présence dans une zone**, après un **déplacement éligible**. | Le concept de l'agence interdit de conditionner la récompense à un événement (pas de promotion d'événements privés). |
+| D2 | Les **événements orientent** : ils sont rattachés à la zone la plus proche (dans son rayon) et affichés, mais aucun billet n'est lu. | Garde l'idée « orienter vers les événements » sans contredire D1. Un billet d'organisateur n'a pas de format commun et ne se vérifie pas. |
+| D3 | Une zone = un centre, un rayon (500 m par défaut), une rive, des points de base (100 par défaut). | Simple à expliquer et à vérifier par GPS. |
+
+## 2. Les preuves
+
+| # | Décision | Ce que ça prouve vraiment |
+|---|---|---|
+| D4 | **Ordre imposé** : preuve de transport, puis preuve de présence, dans un délai de 60 min. | Le déplacement précède l'arrivée. |
+| D5 | **Preuve de transport = tag NFC signé** posé à un arrêt de bus, de métro ou à une borne Lovélo. Chaque lecture donne `(tag_id, compteur, signature)` ; la signature est un AES-CMAC de `uid ‖ compteur` avec la clé du tag ; le compteur doit être strictement croissant (une lecture rejouée est refusée). | Que la personne était **à l'arrêt** avec le téléphone, pas qu'elle a payé ni voyagé. C'est un **indice**. Modèle inspiré des puces NTAG 424 DNA (« SUN »), simplifié : pas de dérivation de clé de session. |
+| D6 | **Preuve de présence = QR tournant + GPS**. Un écran dans la zone affiche `riveo:zone:<id>:<code>` ; le code vaut `HMAC-SHA256(secret_zone, "<id>:<fenêtre>")` sur des fenêtres de 30 s (la fenêtre précédente est acceptée). Le GPS doit être dans le rayon de la zone (+ 50 m de tolérance). | Une photo du QR expire en 30 à 60 s ; il faut être dans la zone. Le GPS reste falsifiable : c'est un indice. |
+| D7 | Les tags et l'écran sont **simulés** pour le POC par des routes d'administration (`/admin/tags/{id}/tap`, `/admin/zones/{id}/display-code`), protégées par une clé. | Aucun tag ni écran physique n'existe encore. |
+| D8 | **Lien du compte Lovélo : non implémenté.** Les données Lovélo publiques (GBFS) sont anonymes ; relier un compte exige un accord avec l'opérateur. Les bornes Lovélo reçoivent un tag (D5), ce qui couvre le trajet à vélo au même niveau d'indice. | Ne rien simuler qui ferait croire à une intégration inexistante. |
+| D9 | Cible après partenariat : validations Astuce de l'exploitant et trajets Lovélo de l'opérateur, qui remplaceraient D5 par une vraie preuve. | Hypothèse « partenariat acquis » du scénario. |
+
+## 3. Le multiplicateur
+
+| # | Décision |
+|---|---|
+| D10 | **Indice d'affluence d'une zone** = arrivées de vélos Lovélo dans les stations de la zone sur les 60 dernières minutes, comparées à la moyenne du **même créneau, même jour de la semaine, sur les 4 semaines précédentes**. Une arrivée = une hausse du nombre de vélos entre deux relevés d'une station. Lissage : `indice = (arrivées + 2) / (référence + 2)`, pour éviter les divisions par presque zéro. |
+| D11 | Paliers : indice < 1,2 → ×1 « habituelle » ; < 1,8 → ×2 « soutenue » ; sinon ×3 « forte ». **Et** il faut au moins 5 arrivées de plus que la référence pour dépasser ×1 : sur les données générées, 4 vélos au lieu de 1,2 donnaient un indice de 1,9, du bruit et non une foule (constaté le 16/12 : 7 zones sur 13 à ×3 sans cette règle). |
+| D12 | Si la zone n'a pas de station, si aucun relevé récent n'existe (données de plus de 60 min) ou si moins de 2 semaines de référence existent : affluence « inconnue », ×1. Jamais de multiplicateur inventé. |
+| D13 | **Bonus « autre rive » +1** quand l'arrêt de la preuve de transport est sur l'autre rive que la zone. Sert l'objectif « coopération des deux rives ». La rive d'un point est calculée par une ligne approchée de la Seine dans Rouen (`app/domain/geo.py`) : approximation à remplacer par un vrai tracé. |
+| D14 | Le palier d'affluence est **figé à l'ouverture du passage** (ce que la personne a vu en choisissant la zone) ; le bonus de rive est figé à la preuve de transport. Multiplicateur final = palier + bonus (max 4). Points = points de base × multiplicateur. |
+| D15 | Les passages Riveo **ne comptent pas** dans l'affluence : un groupe ne peut pas gonfler son propre multiplicateur. |
+
+## 4. Anti-abus
+
+| # | Règle | Valeur |
+|---|---|---|
+| D16 | Un seul passage crédité par personne, par zone et par jour (jour de Paris). | 1 |
+| D17 | Plafond de passages crédités par personne et par jour. | 3 |
+| D18 | Un passage ouvert expire sans preuve complète. | 3 h |
+| D19 | Ouvrir un passage pour une zone déjà ouverte renvoie le même passage (pas de doublon). | — |
+
+## 5. Comptes, points et bons
+
+| # | Décision |
+|---|---|
+| D20 | **Identité anonyme** pour le POC : `POST /users` renvoie un jeton secret, conservé sur le téléphone, envoyé en `Authorization: Bearer`. Seule son empreinte SHA-256 est stockée. Pas d'e-mail, pas de mot de passe, donc pas d'écran de connexion. Des comptes avec e-mail exigeraient : mot de passe oublié, conditions acceptées, mot de passe saisi deux fois, bouton afficher/masquer. |
+| D21 | Les points sont un **journal** (`points_ledger`) : crédits de passages, débits de bons. Le solde est la somme ; il ne peut pas devenir négatif (verrou sur la ligne de l'utilisateur pendant l'émission d'un bon). |
+| D22 | **Bons d'achat** : un commerce partenaire publie des offres (valeur en euros, coût en points). Une personne échange ses points contre un bon à code unique, valable 30 jours. Le commerce encaisse le bon avec sa clé (`X-Merchant-Key`) ; un bon s'encaisse une fois, seulement chez le commerce de l'offre. |
+| D23 | Valeur, financement des bons et sélection des commerces : non tranchés par le projet ; les offres générées sont fictives. |
+
+## 6. Données et infrastructure
+
+| # | Décision |
+|---|---|
+| D24 | Une seule base PostgreSQL : le schéma du pipeline vélo de Pena (copié tel quel depuis la branche `penaclaire` dans `migrations/001` et `002`) + les tables Riveo (`003`). L'API **lit** les tables du pipeline et n'y écrit jamais (droits SQL en lecture seule). |
+| D25 | Les arrêts de bus et de métro n'étant pas encore en base dans le pipeline, la table `transit_stops` les accueille ; le pipeline GTFS pourra la remplir. |
+| D26 | Bases Neon, organisation Kete : `ecolocal` (production, branche `main` seule) et `ecolocal-staging` (branche `main` pour les essais, branche `tests` vidée par la suite de tests). 0,25 CU. Adresses dans `.secrets/kete/`, jamais dans le dépôt. |
+| D27 | La base peut dormir : `/health` ne touche pas la base (`/health/db` la vérifie), aucune tâche planifiée, aucune boucle. Une connexion est ouverte par requête via le pooler Neon. |
+| D28 | Données de test **générées** (`python -m app.seed`) en attendant les données réelles : stations, relevés Lovélo toutes les 15 min sur 4 semaines avec des pics pendant les événements, événements, arrêts, tags, utilisateurs, passages, commerces, offres et bons. |
