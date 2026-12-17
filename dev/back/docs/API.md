@@ -27,6 +27,8 @@ Toute erreur métier a la forme `{"error": "<code stable>", "message": "<texte e
 | GET | `/admin/zones/{zone_id}/display-code` | `X-Admin-Key` | Ce qu'affiche l'écran de la zone (simulation) |
 | POST | `/admin/tags/{tag_id}/tap` | `X-Admin-Key` | Ce que le téléphone lirait sur le badge (simulation) |
 | POST | `/admin/merchants`, `/admin/offers` | `X-Admin-Key` | Ajout de commerces et d'offres |
+| GET | `/admin/sources` | `X-Admin-Key` | Ce que chaque pipeline a chargé : schéma, volumes, dernière donnée (D31) |
+| POST | `/admin/sync` | `X-Admin-Key` | Copie les stations Astuce du schéma `transport` et pose un badge sur chaque nouvelle station |
 
 Jeton : en-tête `Authorization: Bearer <token>`.
 

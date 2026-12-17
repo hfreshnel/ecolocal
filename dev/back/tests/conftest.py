@@ -1,8 +1,10 @@
-"""Tests run on a real PostgreSQL database (Neon staging, branch `tests`), wiped at the start of the session.
+"""Tests run on a real PostgreSQL server, in a database `riveo_test` rebuilt at each session (D31).
 
-    RIVEO_ENV_FILE=<path to ecolocal-staging.env> pytest dev/back/tests
+    RIVEO_ENV_FILE=<env file with TEST_ADMIN_URL> pytest dev/back/tests
 
-Needs TEST_OWNER_URI (schema reset, migrations, fixtures) and TEST_DATABASE_URL (role riveo_api, used by the API).
+TEST_ADMIN_URL is a role allowed to create databases and roles (local postgres, Coolify, Neon owner).
+The session runs app.setup_db with test_ roles and the pipelines' real schemas (pipelines/*.sql), then
+writes the pipeline fixtures with the velo role and the Riveo fixtures with the owner role.
 """
 import os
 import secrets
@@ -16,6 +18,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.domain.clock import utc_now
 from app.migrate import migrate
+from app.setup_db import setup
 
 NOW = datetime(2026, 12, 16, 17, 7, 30, tzinfo=timezone.utc)  # Wednesday 18:07 in Paris
 ADMIN_KEY = "test-admin-" + secrets.token_hex(8)
@@ -46,16 +49,18 @@ class Clock:
 class Env:
     owner_uri: str
     app_uri: str
+    velo_uri: str
+    metropole_uri: str = ""
     clock: Clock = field(default_factory=Clock)
 
 
-def _load_env() -> tuple[str, str]:
+def _admin_url() -> str:
     config.get_settings.cache_clear()
     config.get_settings()  # loads RIVEO_ENV_FILE into os.environ
-    owner, app_uri = os.getenv("TEST_OWNER_URI"), os.getenv("TEST_DATABASE_URL")
-    if not owner or not app_uri:
-        pytest.exit("TEST_OWNER_URI et TEST_DATABASE_URL sont requis : les tests tournent sur une vraie base.", 2)
-    return owner, app_uri
+    admin = os.getenv("TEST_ADMIN_URL")
+    if not admin:
+        pytest.exit("TEST_ADMIN_URL est requis : les tests tournent sur une vraie base PostgreSQL.", 2)
+    return admin
 
 
 def _readings(station: str, capacity: int, start: datetime, end: datetime, busy_from: datetime | None):
@@ -71,7 +76,7 @@ def _readings(station: str, capacity: int, start: datetime, end: datetime, busy_
         k += 1
 
 
-def _fixtures(conn: psycopg.Connection) -> None:
+def _fixtures(conn: psycopg.Connection, velo: psycopg.Connection) -> None:
     for zid, (lat, lon, bank, radius, base) in ZONES.items():
         conn.execute("""INSERT INTO zones (zone_id, name, description, bank, lat, lon, radius_m, base_points, qr_secret)
                         VALUES (%s, %s, '', %s, %s, %s, %s, %s, %s)""",
@@ -87,14 +92,14 @@ def _fixtures(conn: psycopg.Connection) -> None:
         lat, lon = ZONES[zid][:2]
         for i in range(n):
             sid = f"lov-{zid}-{i}"
-            conn.execute("INSERT INTO lovelo_stations (station_id, name, lat, lon, capacity) VALUES (%s, %s, %s, %s, 40)",
+            velo.execute("INSERT INTO lovelo_stations (station_id, name, lat, lon, capacity) VALUES (%s, %s, %s, %s, 40)",
                          (sid, f"Station {zid} {i}", lat + 0.0003 * i, lon + 0.0003 * i))
-            with conn.cursor().copy("COPY lovelo_status (station_id, reported_at, bikes_available, ebikes_available, "
+            with velo.cursor().copy("COPY lovelo_status (station_id, reported_at, bikes_available, ebikes_available, "
                                     "docks_available, is_renting, is_returning, collected_at) FROM STDIN") as cp:
                 for row in _readings(sid, 40, h_start, h_end, busy_from):
                     cp.write_row(row)
     # A reading dated in the future must never be shown as the latest one.
-    conn.execute("""INSERT INTO lovelo_status (station_id, reported_at, bikes_available, docks_available)
+    velo.execute("""INSERT INTO lovelo_status (station_id, reported_at, bikes_available, docks_available)
                     VALUES ('lov-busy-right-0', %s, 1, 39)""", (NOW + timedelta(minutes=30),))
     conn.execute("""INSERT INTO transit_stops (stop_id, name, kind, lines, lat, lon) VALUES
                     ('stop-right', 'Théâtre des Arts', 'metro', '{M}', 49.4398, 1.0880),
@@ -112,28 +117,27 @@ def _fixtures(conn: psycopg.Connection) -> None:
         (5, "Course à Elbeuf", 49.2900, 1.0100, 1, today),
     ]
     for uid, title, lat, lon, status, begin in events:
-        conn.execute("INSERT INTO events (event_uid, title, keywords, lat, lon, status) VALUES (%s, %s, '{test}', %s, %s, %s)",
+        velo.execute("INSERT INTO events (event_uid, title, keywords, lat, lon, status) VALUES (%s, %s, '{test}', %s, %s, %s)",
                      (uid, title, lat, lon, status))
-        conn.execute("INSERT INTO event_occurrences (event_uid, begin_ts, end_ts) VALUES (%s, %s, %s)",
+        velo.execute("INSERT INTO event_occurrences (event_uid, begin_ts, end_ts) VALUES (%s, %s, %s)",
                      (uid, begin, begin + timedelta(hours=2)))
 
 
 @pytest.fixture(scope="session")
 def env() -> Env:
-    owner, app_uri = _load_env()
-    with psycopg.connect(owner, autocommit=True) as conn:
-        conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
-        conn.execute("CREATE SCHEMA public")
-        conn.execute("GRANT USAGE ON SCHEMA public TO PUBLIC")
-    first = migrate(owner, verbose=False)
-    second = migrate(owner, verbose=False)
+    urls = setup(_admin_url(), database="riveo_test", prefix="test_", drop=True, pipeline_schemas=True)
+    owner, app_uri, velo_uri = urls["OWNER_URI"], urls["DATABASE_URL"], urls["VELO_URI"]
     with psycopg.connect(owner) as conn:
-        _fixtures(conn)
+        first = [r[0] for r in conn.execute("SELECT filename FROM schema_migrations ORDER BY 1")]
+    second = migrate(owner, verbose=False)
+    with psycopg.connect(owner) as conn, psycopg.connect(velo_uri) as velo:
+        _fixtures(conn, velo)
+        velo.commit()
         conn.commit()
     os.environ["DATABASE_URL"] = app_uri
     os.environ["RIVEO_ADMIN_KEY"] = ADMIN_KEY
     config.get_settings.cache_clear()
-    e = Env(owner, app_uri)
+    e = Env(owner, app_uri, velo_uri, urls["METROPOLE_URI"])
     e.migrations = (first, second)  # type: ignore[attr-defined]
     return e
 

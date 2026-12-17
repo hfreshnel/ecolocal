@@ -1,8 +1,11 @@
-"""Generates a large, coherent, random dataset for tests and demos (D28). Never for real data.
+"""Fills the Riveo schema for tests and demos (D28, D31): zones, tags, merchants, offers, users, passages.
 
-    python -m app.seed --reset                     # wipe then generate (staging)
+    python -m app.seed --reset                     # Riveo data on top of what the pipelines loaded
     python -m app.seed --reset --keys-out FILE     # also write the demo merchant key to FILE (outside the repo)
-    python -m app.seed --reset --real-data DIR     # real Lovélo stations, OpenAgenda events and bike parkings (D29)
+    python -m app.seed --reset --demo-pipeline     # ALSO writes random data in the velo schema (needs VELO_URI)
+    python -m app.seed --reset --real-data DIR     # ALSO writes Pena's files in the velo schema (D29, needs VELO_URI)
+
+Without --demo-pipeline or --real-data the pipeline schemas are never written nor wiped.
 
 Lovélo readings run every 15 min over the last 4 weeks and 12 h ahead: the readings ahead act as a
 simulated live feed, so the affluence stays computable for 12 h after seeding. Re-run to refresh.
@@ -26,6 +29,8 @@ from app.domain.clock import PARIS
 from app.domain.geo import bank_of, distance_m
 from app.domain.rules import RULES
 from app import real_data
+from app.data.sources import VELO
+from app.sync import sync, transit_stations
 
 # Zones: real places of the Métropole, approximate centres. (id, name, lat, lon, radius, base points, description)
 ZONES = [
@@ -118,7 +123,7 @@ def copy_rows(conn: psycopg.Connection, table: str, columns: list[str], rows) ->
 
 def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_n: int = 600,
              passages_n: int = 3500, events_n: int = 320, keys_out: str | None = None,
-             real_dir: str | None = None) -> dict:
+             real_dir: str | None = None, vconn: psycopg.Connection | None = None) -> dict:
     counts: dict[str, int] = {}
     start = floor_quarter(now) - timedelta(days=28)
     feed_end = floor_quarter(now) + timedelta(hours=12)
@@ -133,168 +138,174 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
                                 ((z["zone_id"], z["name"], z["description"], z["bank"], z["lat"], z["lon"],
                                   z["radius_m"], z["base_points"], secrets.token_bytes(32)) for z in zones))
 
-    # Lovélo stations: real ones (D29), or 3 to 4 inside each zone (except NO_STATION_ZONES) plus scattered ones.
-    stations = real_data.load_stations(real_dir) if real_dir else []
-    for z in ([] if real_dir else zones):
-        if z["zone_id"] in NO_STATION_ZONES:
-            continue
-        for i in range(rng.randint(3, 4)):
-            lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.7)
-            stations.append({"station_id": f"lov-{len(stations) + 1:03d}", "name": f"{z['name']} {chr(65 + i)}",
-                             "lat": lat, "lon": lon, "capacity": rng.randint(16, 30)})
-    while not real_dir and len(stations) < 60:
-        lat, lon = around(rng, 49.437, 1.090, 3500)
-        if any(distance_m(lat, lon, z["lat"], z["lon"]) <= z["radius_m"] + 100 for z in zones if z["zone_id"] in NO_STATION_ZONES):
-            continue
-        stations.append({"station_id": f"lov-{len(stations) + 1:03d}", "name": f"Rue {rng.choice(STREETS)}",
-                         "lat": lat, "lon": lon, "capacity": rng.randint(12, 26)})
-    counts["lovelo_stations"] = copy_rows(
-        conn, "lovelo_stations", ["station_id", "name", "address", "lat", "lon", "capacity", "updated_at"],
-        ((s["station_id"], s["name"], s.get("address") or f"Rouen ({bank_of(s['lat'], s['lon'])} bank)", s["lat"], s["lon"], s["capacity"], start)
-         for s in stations))
+    # Pipeline data (velo schema): only when asked, through the velo role (--demo-pipeline, --real-data).
+    if vconn is not None:
+        # Lovélo stations: real ones (D29), or 3 to 4 inside each zone (except NO_STATION_ZONES) plus scattered ones.
+        stations = real_data.load_stations(real_dir) if real_dir else []
+        for z in ([] if real_dir else zones):
+            if z["zone_id"] in NO_STATION_ZONES:
+                continue
+            for i in range(rng.randint(3, 4)):
+                lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.7)
+                stations.append({"station_id": f"lov-{len(stations) + 1:03d}", "name": f"{z['name']} {chr(65 + i)}",
+                                 "lat": lat, "lon": lon, "capacity": rng.randint(16, 30)})
+        while not real_dir and len(stations) < 60:
+            lat, lon = around(rng, 49.437, 1.090, 3500)
+            if any(distance_m(lat, lon, z["lat"], z["lon"]) <= z["radius_m"] + 100 for z in zones if z["zone_id"] in NO_STATION_ZONES):
+                continue
+            stations.append({"station_id": f"lov-{len(stations) + 1:03d}", "name": f"Rue {rng.choice(STREETS)}",
+                             "lat": lat, "lon": lon, "capacity": rng.randint(12, 26)})
+        counts["lovelo_stations"] = copy_rows(
+            vconn, "lovelo_stations", ["station_id", "name", "address", "lat", "lon", "capacity", "updated_at"],
+            ((s["station_id"], s["name"], s.get("address") or f"Rouen ({bank_of(s['lat'], s['lon'])} bank)", s["lat"], s["lon"], s["capacity"], start)
+             for s in stations))
 
-    # Events and occurrences: past 4 weeks, next 2 weeks, plus events running now in a few zones.
-    events, occurrences = [], []
-    if real_dir:
-        for e in real_data.load_events(real_dir):
-            events.append((e["event_uid"], e["title"], e["keywords"], e["venue_name"], e["address"], e["city"], e["lat"],
-                           e["lon"], e["status"], e["url"], e["updated_at"], now))
-            for b, en in dict(e["occurrences"]).items():
-                occurrences.append((e["event_uid"], b, en, e["lat"], e["lon"]))
-        events_n = 0
-    uids = rng.sample(range(10_000_000, 99_999_999), events_n + 20)
-    # Events running now, in zones far apart, so that neighbours keep their usual level.
-    live_zones = []
-    for z in rng.sample([z for z in zones if z["zone_id"] not in NO_STATION_ZONES], len(zones) - 1):
-        if len(live_zones) < 3 and all(distance_m(z["lat"], z["lon"], o["lat"], o["lon"]) > 1800 for o in live_zones):
-            live_zones.append(z)
-    if real_dir:
-        live_zones = []  # never invent events next to real ones
-    for i in range(events_n + len(live_zones)):
-        kind, keywords, titles = rng.choice(EVENT_KINDS)
-        if i < len(live_zones):
-            z = live_zones[i]
-            lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.4)
-            begin = floor_quarter(now) - timedelta(minutes=15)
-            occ = [(begin, begin + timedelta(hours=3))]
-            status = 1
-        else:
-            z = rng.choice(zones)
-            r = rng.random()
-            if r < 0.05:
-                lat = lon = None
-            elif r < 0.85:
-                lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.8)
+        # Events and occurrences: past 4 weeks, next 2 weeks, plus events running now in a few zones.
+        events, occurrences = [], []
+        if real_dir:
+            for e in real_data.load_events(real_dir):
+                events.append((e["event_uid"], e["title"], e["keywords"], e["venue_name"], e["address"], e["city"], e["lat"],
+                               e["lon"], e["status"], e["url"], e["updated_at"], now))
+                for b, en in dict(e["occurrences"]).items():
+                    occurrences.append((e["event_uid"], b, en, e["lat"], e["lon"]))
+            events_n = 0
+        uids = rng.sample(range(10_000_000, 99_999_999), events_n + 20)
+        # Events running now, in zones far apart, so that neighbours keep their usual level.
+        live_zones = []
+        for z in rng.sample([z for z in zones if z["zone_id"] not in NO_STATION_ZONES], len(zones) - 1):
+            if len(live_zones) < 3 and all(distance_m(z["lat"], z["lon"], o["lat"], o["lon"]) > 1800 for o in live_zones):
+                live_zones.append(z)
+        if real_dir:
+            live_zones = []  # never invent events next to real ones
+        for i in range(events_n + len(live_zones)):
+            kind, keywords, titles = rng.choice(EVENT_KINDS)
+            if i < len(live_zones):
+                z = live_zones[i]
+                lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.4)
+                begin = floor_quarter(now) - timedelta(minutes=15)
+                occ = [(begin, begin + timedelta(hours=3))]
+                status = 1
             else:
-                lat, lon = around(rng, 49.437, 1.090, 6000)
-            status = rng.choices([1, 2, 4, 5, 6], weights=[85, 3, 3, 3, 6])[0]
-            occ = []
-            for _ in range(rng.choices([1, 2, 3], weights=[70, 20, 10])[0]):
-                day = now.astimezone(PARIS).date() + timedelta(days=rng.randint(-28, 14))
-                local = datetime(day.year, day.month, day.day, rng.randint(9, 21), rng.choice([0, 30]), tzinfo=PARIS)
-                b = local.astimezone(timezone.utc)
-                occ.append((b, b + timedelta(minutes=rng.choice([60, 90, 120, 180, 240]))))
-        uid = uids[i]
-        venue = z["name"] if lat is not None else None
-        events.append((uid, f"{rng.choice(titles)} · {z['name']}", list(dict.fromkeys([kind.lower(), *keywords])), venue,
-                       f"{rng.randint(1, 120)} rue {rng.choice(STREETS)}", "Rouen", lat, lon, status,
-                       f"https://openagenda.com/events/demo-{uid}", start, now))
-        seen = set()
-        for b, e in occ:
-            if b not in seen:
-                seen.add(b)
-                occurrences.append((uid, b, e, lat, lon))
-    counts["events"] = copy_rows(conn, "events", ["event_uid", "title", "keywords", "venue_name", "address", "city", "lat",
-                                                  "lon", "status", "url", "updated_at", "loaded_at"], events)
-    counts["event_occurrences"] = copy_rows(conn, "event_occurrences", ["event_uid", "begin_ts", "end_ts"],
-                                            ((o[0], o[1], o[2]) for o in occurrences))
+                z = rng.choice(zones)
+                r = rng.random()
+                if r < 0.05:
+                    lat = lon = None
+                elif r < 0.85:
+                    lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.8)
+                else:
+                    lat, lon = around(rng, 49.437, 1.090, 6000)
+                status = rng.choices([1, 2, 4, 5, 6], weights=[85, 3, 3, 3, 6])[0]
+                occ = []
+                for _ in range(rng.choices([1, 2, 3], weights=[70, 20, 10])[0]):
+                    day = now.astimezone(PARIS).date() + timedelta(days=rng.randint(-28, 14))
+                    local = datetime(day.year, day.month, day.day, rng.randint(9, 21), rng.choice([0, 30]), tzinfo=PARIS)
+                    b = local.astimezone(timezone.utc)
+                    occ.append((b, b + timedelta(minutes=rng.choice([60, 90, 120, 180, 240]))))
+            uid = uids[i]
+            venue = z["name"] if lat is not None else None
+            events.append((uid, f"{rng.choice(titles)} · {z['name']}", list(dict.fromkeys([kind.lower(), *keywords])), venue,
+                           f"{rng.randint(1, 120)} rue {rng.choice(STREETS)}", "Rouen", lat, lon, status,
+                           f"https://openagenda.com/events/demo-{uid}", start, now))
+            seen = set()
+            for b, e in occ:
+                if b not in seen:
+                    seen.add(b)
+                    occurrences.append((uid, b, e, lat, lon))
+        counts["events"] = copy_rows(vconn, "events", ["event_uid", "title", "keywords", "venue_name", "address", "city", "lat",
+                                                      "lon", "status", "url", "updated_at", "loaded_at"], events)
+        counts["event_occurrences"] = copy_rows(vconn, "event_occurrences", ["event_uid", "begin_ts", "end_ts"],
+                                                ((o[0], o[1], o[2]) for o in occurrences))
 
-    # Lovélo readings: random walk, more arrivals before an event nearby, more departures after it.
-    near_events: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
-    for _, b, e, lat, lon in occurrences:
-        if lat is None or e - b > timedelta(hours=real_data.LONG_OCCURRENCE_H):
-            continue
-        for s in stations:
-            if distance_m(lat, lon, s["lat"], s["lon"]) <= EVENT_REACH_M:
-                near_events[s["station_id"]].append((b, e))
+        # Lovélo readings: random walk, more arrivals before an event nearby, more departures after it.
+        near_events: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
+        for _, b, e, lat, lon in occurrences:
+            if lat is None or e - b > timedelta(hours=real_data.LONG_OCCURRENCE_H):
+                continue
+            for s in stations:
+                if distance_m(lat, lon, s["lat"], s["lon"]) <= EVENT_REACH_M:
+                    near_events[s["station_id"]].append((b, e))
 
-    def readings():
-        step = timedelta(minutes=15)
-        for s in stations:
-            cap = s["capacity"]
-            bikes = s.get("bikes") if s.get("bikes") is not None else rng.randint(cap // 4, cap // 2)
-            windows = near_events.get(s["station_id"], [])
-            t = start
-            while t <= feed_end:
-                lam = hourly_rate(t.astimezone(PARIS).hour) / 2
-                arrivals, departures = poisson(rng, lam), poisson(rng, lam)
-                for b, e in windows:
-                    if b - timedelta(minutes=45) <= t <= b + timedelta(minutes=30):
-                        arrivals += poisson(rng, 3.0)
-                    elif e - timedelta(minutes=15) <= t <= e + timedelta(minutes=45):
-                        departures += poisson(rng, 3.0)
-                bikes = max(0, min(cap, bikes + arrivals - departures))
-                ebikes = min(bikes, poisson(rng, 2))
-                yield (s["station_id"], t, bikes, ebikes, cap - bikes, True, True, t)
-                t += step
+        def readings():
+            step = timedelta(minutes=15)
+            for s in stations:
+                cap = s["capacity"]
+                bikes = s.get("bikes") if s.get("bikes") is not None else rng.randint(cap // 4, cap // 2)
+                windows = near_events.get(s["station_id"], [])
+                t = start
+                while t <= feed_end:
+                    lam = hourly_rate(t.astimezone(PARIS).hour) / 2
+                    arrivals, departures = poisson(rng, lam), poisson(rng, lam)
+                    for b, e in windows:
+                        if b - timedelta(minutes=45) <= t <= b + timedelta(minutes=30):
+                            arrivals += poisson(rng, 3.0)
+                        elif e - timedelta(minutes=15) <= t <= e + timedelta(minutes=45):
+                            departures += poisson(rng, 3.0)
+                    bikes = max(0, min(cap, bikes + arrivals - departures))
+                    ebikes = min(bikes, poisson(rng, 2))
+                    yield (s["station_id"], t, bikes, ebikes, cap - bikes, True, True, t)
+                    t += step
 
-    counts["lovelo_status"] = copy_rows(conn, "lovelo_status", ["station_id", "reported_at", "bikes_available",
-                                                                "ebikes_available", "docks_available", "is_renting",
-                                                                "is_returning", "collected_at"], readings())
+        counts["lovelo_status"] = copy_rows(vconn, "lovelo_status", ["station_id", "reported_at", "bikes_available",
+                                                                    "ebikes_available", "docks_available", "is_renting",
+                                                                    "is_returning", "collected_at"], readings())
 
-    # Bike parkings
-    def parkings():
-        for i in range(260):
-            lat, lon = around(rng, 49.437, 1.090, 4000)
-            cap = rng.choice([4, 6, 8, 10, 12, 20])
-            yield (f"park-{i + 1:04d}", "76540", lat, lon, cap, rng.choice([0, 0, 1, 2]),
-                   rng.choice(["arceaux", "râteliers", "abri"]), rng.choice(["public", "public", "privé"]),
-                   True, rng.random() < 0.3, rng.random() < 0.15, (now - timedelta(days=rng.randint(30, 400))).date())
+        # Bike parkings
+        def parkings():
+            for i in range(260):
+                lat, lon = around(rng, 49.437, 1.090, 4000)
+                cap = rng.choice([4, 6, 8, 10, 12, 20])
+                yield (f"park-{i + 1:04d}", "76540", lat, lon, cap, rng.choice([0, 0, 1, 2]),
+                       rng.choice(["arceaux", "râteliers", "abri"]), rng.choice(["public", "public", "privé"]),
+                       True, rng.random() < 0.3, rng.random() < 0.15, (now - timedelta(days=rng.randint(30, 400))).date())
 
-    counts["bike_parkings"] = copy_rows(conn, "bike_parkings", ["parking_id", "city_insee", "lat", "lon", "capacity",
-                                                                "capacity_cargo", "furniture", "access", "is_free",
-                                                                "is_covered", "is_secured", "updated_on"],
-                                        real_data.load_parkings(real_dir) if real_dir else parkings())
-    # Links computed by distance, as the pipeline does.
-    conn.execute("""INSERT INTO event_lovelo (event_uid, station_id, distance_m)
-                    SELECT e.event_uid, s.station_id, distance_m(e.lat, e.lon, s.lat, s.lon)
-                    FROM events e JOIN lovelo_stations s ON distance_m(e.lat, e.lon, s.lat, s.lon) <= 500
-                    WHERE e.lat IS NOT NULL""")
-    conn.execute("""INSERT INTO event_parkings (event_uid, parking_id, distance_m)
-                    SELECT e.event_uid, p.parking_id, distance_m(e.lat, e.lon, p.lat, p.lon)
-                    FROM events e JOIN bike_parkings p ON distance_m(e.lat, e.lon, p.lat, p.lon) <= 300
-                    WHERE e.lat IS NOT NULL""")
+        counts["bike_parkings"] = copy_rows(vconn, "bike_parkings", ["parking_id", "city_insee", "lat", "lon", "capacity",
+                                                                    "capacity_cargo", "furniture", "access", "is_free",
+                                                                    "is_covered", "is_secured", "updated_on"],
+                                            real_data.load_parkings(real_dir) if real_dir else parkings())
+        # Links computed by distance, as the pipeline does.
+        vconn.execute("""INSERT INTO event_lovelo (event_uid, station_id, distance_m)
+                        SELECT e.event_uid, s.station_id, distance_m(e.lat, e.lon, s.lat, s.lon)
+                        FROM events e JOIN lovelo_stations s ON distance_m(e.lat, e.lon, s.lat, s.lon) <= 500
+                        WHERE e.lat IS NOT NULL""")
+        vconn.execute("""INSERT INTO event_parkings (event_uid, parking_id, distance_m)
+                        SELECT e.event_uid, p.parking_id, distance_m(e.lat, e.lon, p.lat, p.lon)
+                        FROM events e JOIN bike_parkings p ON distance_m(e.lat, e.lon, p.lat, p.lon) <= 300
+                        WHERE e.lat IS NOT NULL""")
 
-    # Transit stops: a metro line, then bus stops with at least one near each zone.
-    stops = []
-    metro_path = [(49.4570, 1.0990), (49.4490, 1.0945), (49.4440, 1.0905), (49.4398, 1.0880), (49.4313, 1.0866),
-                  (49.4240, 1.0870), (49.4100, 1.0880), (49.3950, 1.0800), (49.3820, 1.0700)]
-    for i, name in enumerate(METRO_STOPS):
-        f = i / (len(METRO_STOPS) - 1) * (len(metro_path) - 1)
-        j = min(int(f), len(metro_path) - 2)
-        (la1, lo1), (la2, lo2) = metro_path[j], metro_path[j + 1]
-        stops.append((f"metro-{i + 1:02d}", name, "metro", ["M"], la1 + (la2 - la1) * (f - j), lo1 + (lo2 - lo1) * (f - j)))
-    for z in zones:
-        for _ in range(2):
-            lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] + 200)
-            stops.append((f"bus-{len(stops) + 1:03d}", f"{z['name']} · {rng.choice(STREETS)}", "bus",
+        vconn.commit()  # makes the velo rows visible to the Riveo connection (sync)
+
+    # Transit stops: Axel's stations when the transport schema has them (sync), generated ones otherwise.
+    if not transit_stations(conn):
+        # Transit stops: a metro line, then bus stops with at least one near each zone.
+        stops = []
+        metro_path = [(49.4570, 1.0990), (49.4490, 1.0945), (49.4440, 1.0905), (49.4398, 1.0880), (49.4313, 1.0866),
+                      (49.4240, 1.0870), (49.4100, 1.0880), (49.3950, 1.0800), (49.3820, 1.0700)]
+        for i, name in enumerate(METRO_STOPS):
+            f = i / (len(METRO_STOPS) - 1) * (len(metro_path) - 1)
+            j = min(int(f), len(metro_path) - 2)
+            (la1, lo1), (la2, lo2) = metro_path[j], metro_path[j + 1]
+            stops.append((f"metro-{i + 1:02d}", name, "metro", ["M"], la1 + (la2 - la1) * (f - j), lo1 + (lo2 - lo1) * (f - j)))
+        for z in zones:
+            for _ in range(2):
+                lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] + 200)
+                stops.append((f"bus-{len(stops) + 1:03d}", f"{z['name']} · {rng.choice(STREETS)}", "bus",
+                              sorted(rng.sample(BUS_LINES, rng.randint(1, 3))), lat, lon))
+        while len(stops) < 130:
+            lat, lon = around(rng, 49.437, 1.090, 5000)
+            stops.append((f"bus-{len(stops) + 1:03d}", f"Rue {rng.choice(STREETS)}", "bus",
                           sorted(rng.sample(BUS_LINES, rng.randint(1, 3))), lat, lon))
-    while len(stops) < 130:
-        lat, lon = around(rng, 49.437, 1.090, 5000)
-        stops.append((f"bus-{len(stops) + 1:03d}", f"Rue {rng.choice(STREETS)}", "bus",
-                      sorted(rng.sample(BUS_LINES, rng.randint(1, 3))), lat, lon))
-    counts["transit_stops"] = copy_rows(conn, "transit_stops", ["stop_id", "name", "kind", "lines", "lat", "lon"], stops)
+        counts["transit_stops"] = copy_rows(conn, "transit_stops", ["stop_id", "name", "kind", "lines", "lat", "lon"], stops)
 
-    # One signed tag per stop and per station.
-    tags = []
-    for sid, _, _, _, lat, lon in stops:
-        tags.append({"tag_id": secrets.token_hex(7).upper(), "stop_kind": "transit", "stop_id": sid, "lat": lat, "lon": lon})
-    for s in stations:
-        tags.append({"tag_id": secrets.token_hex(7).upper(), "stop_kind": "lovelo", "stop_id": s["station_id"],
-                     "lat": s["lat"], "lon": s["lon"]})
-    counts["nfc_tags"] = copy_rows(conn, "nfc_tags", ["tag_id", "stop_kind", "stop_id", "aes_key", "last_counter"],
-                                   ((t["tag_id"], t["stop_kind"], t["stop_id"], secrets.token_bytes(16), rng.randint(50, 900))
-                                    for t in tags))
+    # One signed tag per station (transit and Lovélo), then the list used by the historical passages.
+    counts.update(sync(conn))
+    tags = [{"tag_id": r[0], "stop_kind": r[1], "stop_id": r[2], "lat": r[3], "lon": r[4]} for r in conn.execute(f"""
+        SELECT g.tag_id, g.stop_kind, g.stop_id, COALESCE(t.lat, s.lat), COALESCE(t.lon, s.lon)
+        FROM nfc_tags g
+        LEFT JOIN transit_stops t ON g.stop_kind = 'transit' AND t.stop_id = g.stop_id
+        LEFT JOIN "{VELO}".lovelo_stations s ON g.stop_kind = 'lovelo' AND s.station_id = g.stop_id
+        WHERE g.active AND COALESCE(t.lat, s.lat) IS NOT NULL""")]
+    if not tags:
+        raise SystemExit("Aucune station ni arrêt : chargez les pipelines, ou ajoutez --demo-pipeline.")
 
     # Users
     users = []
@@ -401,8 +412,10 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
     return counts
 
 
-def reset(conn: psycopg.Connection) -> None:
-    conn.execute(f"TRUNCATE {', '.join(RIVEO_TABLES + PIPELINE_TABLES)} RESTART IDENTITY CASCADE")
+def reset(conn: psycopg.Connection, vconn: psycopg.Connection | None) -> None:
+    conn.execute(f"TRUNCATE {', '.join(RIVEO_TABLES)} RESTART IDENTITY CASCADE")
+    if vconn is not None:
+        vconn.execute(f"TRUNCATE {', '.join(PIPELINE_TABLES)} RESTART IDENTITY CASCADE")
 
 
 def main() -> None:
@@ -412,23 +425,32 @@ def main() -> None:
     parser.add_argument("--users", type=int, default=600)
     parser.add_argument("--passages", type=int, default=3500)
     parser.add_argument("--events", type=int, default=320)
+    parser.add_argument("--demo-pipeline", action="store_true", help="génère aussi des données aléatoires dans le schéma velo")
     parser.add_argument("--real-data", help="dossier des fichiers réels du pipeline (Lovélo GBFS, OpenAgenda, stationnements)")
     parser.add_argument("--keys-out", help="fichier (hors dépôt) où écrire la clé du commerce de démonstration")
     args = parser.parse_args()
     get_settings()
     url = os.getenv("OWNER_URI")
     if not url:
-        sys.exit("OWNER_URI manquant (rôle propriétaire : écrit aussi les tables du pipeline).")
+        sys.exit("OWNER_URI manquant (rôle riveo_owner).")
+    velo_url = os.getenv("VELO_URI")
+    if (args.demo_pipeline or args.real_data) and not velo_url:
+        sys.exit("VELO_URI manquant : --demo-pipeline et --real-data écrivent dans le schéma velo.")
     rng = random.Random(args.seed)
     now = datetime.now(timezone.utc)
+    vconn = psycopg.connect(velo_url) if (args.demo_pipeline or args.real_data) else None
     with psycopg.connect(url) as conn:
         if args.reset:
-            reset(conn)
+            reset(conn, vconn)
         elif conn.execute("SELECT EXISTS (SELECT 1 FROM zones)").fetchone()[0]:
             sys.exit("La base contient déjà des zones : relancez avec --reset.")
         counts = generate(conn, now, rng, args.users, args.passages, args.events, args.keys_out,
-                          args.real_data)
+                          args.real_data, vconn)
+        if vconn is not None:
+            vconn.commit()
         conn.commit()
+    if vconn is not None:
+        vconn.close()
     for table, n in counts.items():
         print(f"{table:20} {n:>8}")
 

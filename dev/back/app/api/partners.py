@@ -7,15 +7,16 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.deps import current_merchant, require_admin
-from app.api.schemas import (AUTH, DisplayCodeOut, MerchantCreatedOut, OfferCreatedOut, TagReadingOut, VoucherOut,
-                             errors)
-from app.data import catalog
+from app.api.schemas import (AUTH, DisplayCodeOut, MerchantCreatedOut, OfferCreatedOut, SourceOut, SyncOut, TagReadingOut,
+                             VoucherOut, errors)
+from app.data import catalog, status
 from app.data.db import get_conn
 from app.domain import proofs
 from app.domain.clock import utc_now
 from app.domain.errors import ApiError
 from app.domain.rules import RULES
 from app.services import wallet
+from app.sync import sync
 
 merchant_router = APIRouter(prefix="/merchant", tags=["commerces"])
 admin_router = APIRouter(prefix="/admin", tags=["administration"], dependencies=[Depends(require_admin)])
@@ -76,3 +77,15 @@ class OfferIn(BaseModel):
 @admin_router.post("/offers", status_code=201, response_model=OfferCreatedOut, responses=errors(AUTH, (404, "merchant_not_found")))
 def create_offer(body: OfferIn, conn: psycopg.Connection = Depends(get_conn)) -> dict:
     return {"offer_id": str(wallet.create_offer(conn, body.merchant_id, body.title, body.value_cents, body.points_cost))}
+
+
+@admin_router.get("/sources", response_model=list[SourceOut], response_model_by_alias=True, responses=errors(AUTH))
+def list_sources(conn: psycopg.Connection = Depends(get_conn)) -> list[dict]:
+    """Ce que chaque pipeline a chargé dans la base partagée (D31) : tables présentes, volumes, dernière donnée."""
+    return status.sources(conn)
+
+
+@admin_router.post("/sync", response_model=SyncOut, responses=errors(AUTH))
+def run_sync(conn: psycopg.Connection = Depends(get_conn)) -> dict:
+    """Après un chargement des pipelines : copie les stations Astuce et pose un badge sur chaque nouvelle station."""
+    return sync(conn)

@@ -1,8 +1,9 @@
-"""Map data: zones, events (pipeline), transit stops and Lovélo stations (pipeline)."""
+"""Map data: zones and transit stations (riveo), events and Lovélo stations (velo pipeline, D31)."""
 from datetime import datetime
 
 import psycopg
 
+from app.data.sources import VELO
 from app.domain.geo import bank_of
 
 NEARBY_EXTRA_M = 300  # stops this far beyond a zone's radius are still "nearby"
@@ -13,8 +14,8 @@ ZONE_COLUMNS = "zone_id, name, description, bank, lat, lon, radius_m, base_point
 OCCURRENCES_SQL = """
 SELECT e.event_uid, e.title, e.keywords, e.venue_name, e.address, e.city, e.lat, e.lon, e.status, e.url,
        o.begin_ts, o.end_ts, z.zone_id
-FROM event_occurrences o
-JOIN events e USING (event_uid)
+FROM "{velo}".event_occurrences o
+JOIN "{velo}".events e USING (event_uid)
 LEFT JOIN LATERAL (
     SELECT zone_id FROM zones
     WHERE e.lat IS NOT NULL AND distance_m(zones.lat, zones.lon, e.lat, e.lon) <= zones.radius_m
@@ -23,7 +24,7 @@ LEFT JOIN LATERAL (
 ) z ON true
 WHERE COALESCE(e.status, 1) <> 6  -- OpenAgenda status 6 = cancelled (D29)
   AND o.end_ts >= %(start)s AND o.begin_ts < %(end)s
-"""
+""".replace("{velo}", VELO)
 
 
 def list_zones(conn: psycopg.Connection) -> list[dict]:
@@ -61,14 +62,14 @@ SELECT * FROM (
     SELECT s.station_id, 'lovelo', s.name, s.lat, s.lon, '{}'::text[],
            s.capacity, st.bikes_available, st.docks_available, st.reported_at,
            (SELECT MIN(g.tag_id) FROM nfc_tags g WHERE g.stop_kind = 'lovelo' AND g.stop_id = s.station_id AND g.active)
-    FROM lovelo_stations s
+    FROM "{velo}".lovelo_stations s
     LEFT JOIN LATERAL (
-        SELECT bikes_available, docks_available, reported_at FROM lovelo_status
+        SELECT bikes_available, docks_available, reported_at FROM "{velo}".lovelo_status
         WHERE station_id = s.station_id AND reported_at <= %(at)s ORDER BY reported_at DESC LIMIT 1
     ) st ON true
     WHERE %(kind)s::text IS NULL OR %(kind)s = 'lovelo'
 ) q
-"""
+""".replace("{velo}", VELO)
 
 
 def list_stops(conn: psycopg.Connection, at: datetime, kind: str | None, lat: float | None, lon: float | None,
@@ -88,4 +89,4 @@ def list_stops(conn: psycopg.Connection, at: datetime, kind: str | None, lat: fl
 def get_stop_location(conn: psycopg.Connection, stop_kind: str, stop_id: str) -> dict | None:
     if stop_kind == "transit":
         return conn.execute("SELECT name, lat, lon FROM transit_stops WHERE stop_id = %s", (stop_id,)).fetchone()
-    return conn.execute("SELECT name, lat, lon FROM lovelo_stations WHERE station_id = %s", (stop_id,)).fetchone()
+    return conn.execute(f'SELECT name, lat, lon FROM "{VELO}".lovelo_stations WHERE station_id = %s', (stop_id,)).fetchone()

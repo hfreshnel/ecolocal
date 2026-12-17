@@ -4,17 +4,25 @@
 
 ```mermaid
 flowchart LR
-    P[Pipeline de données<br/>Lovélo, événements, stationnements] -->|écrit| DB[(PostgreSQL Neon)]
-    API[API Riveo<br/>FastAPI] -->|lit| DB
-    API -->|écrit les tables Riveo| DB
-    M[App mobile Riveo] -->|HTTP JSON| API
+    FR[Fil rouge + Axel<br/>compteurs, réseau Astuce,<br/>temps réel] -->|PG_DSN = etl_metropole| PUB
+    PV[Pipeline vélo de Pena<br/>Lovélo, événements,<br/>stationnements] -->|VELO_PG_DSN = etl_velo| VELO
+    subgraph DB[Base PostgreSQL partagée : local ou Coolify]
+        PUB[(public · transport<br/>realtime · simulation)]
+        VELO[(velo)]
+        RIV[(riveo)]
+    end
+    API[API Riveo<br/>FastAPI · riveo_api] -->|lit| PUB
+    API -->|lit| VELO
+    API -->|écrit| RIV
+    S[app.sync] -->|stations Astuce + badges| RIV
+    M[App mobile Riveo<br/>et console de test] -->|HTTP JSON| API
     C[Commerces partenaires] -->|encaissent les bons| API
-    E[Écran de zone et badges NFC<br/>simulés pour le POC] -.->|codes et signatures| M
 ```
 
-Le pipeline (travail de Pena) **remplit** les tables de données ; l'API les **lit** sans jamais les modifier
-(droits SQL en lecture seule) et gère ses propres tables : zones, arrêts, badges, utilisateurs, passages,
-points, commerces, offres et bons.
+Chaque pipeline **remplit** son schéma sans changer son code : seule son adresse de connexion change (D31). L'API
+les **lit** sans jamais les modifier (privilèges par défaut en lecture seule) et gère son schéma `riveo` :
+zones, stations de transport, badges, utilisateurs, passages, points, commerces, offres et bons. Aucun objet
+Riveo ne dépend des tables des pipelines, qui peuvent être supprimées et rechargées.
 
 ## 2. Couches
 
@@ -25,7 +33,7 @@ points, commerces, offres et bons.
 | Domaine | `app/domain` | Règles pures et testables : preuves, affluence, rives, paliers, réglages | rien |
 | Données | `app/data` | SQL : connexion, carte, calcul d'affluence | domain |
 
-Une requête ouvre **une connexion** (pooler Neon), la valide si tout s'est bien passé, l'annule sinon. Aucune
+Une requête ouvre **une connexion**, la valide si tout s'est bien passé, l'annule sinon. Aucune
 tâche de fond, aucune boucle : la base dort quand personne n'utilise l'application. `/health` ne touche pas la
 base ; `/health/db` la vérifie.
 
@@ -50,8 +58,10 @@ erDiagram
 
 | Groupe | Tables | Écrites par |
 |---|---|---|
-| Pipeline (migrations 001-002) | `lovelo_stations`, `lovelo_status`, `bike_parkings`, `events`, `event_occurrences`, `event_lovelo`, `event_parkings`, `rejects`, `pipeline_runs`, vues `v_*` | pipeline (ou le générateur) |
-| Riveo (migration 003) | `zones`, `transit_stops`, `nfc_tags`, `users`, `passages`, `points_ledger`, `merchants`, `voucher_offers`, `vouchers` | API |
+| `velo` (Pena) | `lovelo_stations`, `lovelo_status`, `bike_parkings`, `events`, `event_occurrences`, `event_lovelo`, `event_parkings`, `rejects`, `pipeline_runs`, vues `v_*` | pipeline vélo (ou le seed avec `--real-data`) |
+| `public` (fil rouge) | `counters`, `counts_hourly` lues pour l'affluence ; `venues`, `events`… non lues | fil rouge |
+| `transport` (Axel) | `feeds`, `stops`, `routes`, `service_profiles` lues par `app.sync` | pipeline d'Axel |
+| `riveo` (migration 003) | `zones`, `transit_stops`, `nfc_tags`, `users`, `passages`, `points_ledger`, `merchants`, `voucher_offers`, `vouchers` | API |
 
 Contraintes qui portent les règles, même en cas de requêtes simultanées :
 

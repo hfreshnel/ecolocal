@@ -206,6 +206,40 @@ async function checkDb() {
   } catch (e) { $("#dbState").innerHTML = `<span class="ko">${esc(e.message)}</span>`; }
 }
 
+/* ---------- data sources (D31) ---------- */
+const FIGURE_LABELS = {
+  stations_lovelo: "stations Lovélo", releves_lovelo_estimes: "relevés (estimation)", dernier_releve: "dernier relevé",
+  evenements: "événements", dates_a_venir: "dates à venir", parkings_velo: "parkings vélo",
+  compteurs: "compteurs", heures_estimees: "heures de comptage (estimation)", derniere_heure: "dernière heure comptée",
+  version_gtfs: "version du réseau", arrets_estimes: "arrêts (estimation)", horaires_estimes: "horaires (estimation)",
+  positions_temps_reel_estimees: "positions temps réel (estimation)",
+  zones: "zones", stations_transport: "stations bus et métro", stations_astuce: "dont stations Astuce",
+  badges_actifs: "badges actifs", utilisateurs: "utilisateurs", passages: "passages",
+};
+const fmtFigure = (v) => v == null ? "—" : (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? fmtWhen(v) : typeof v === "number" ? v.toLocaleString("fr-FR") : String(v));
+async function loadSources() {
+  const box = $("#sources");
+  if (!S.adminKey) { box.innerHTML = `<p class="muted small">Collez la clé d'administration pour voir les sources.</p>`; return; }
+  try {
+    const list = await api("GET", "/admin/sources", { admin: true, quiet: true });
+    box.innerHTML = list.map((src) => `
+      <div class="source">
+        <div class="source-top"><strong>${esc(src.label)}</strong>
+          <span class="${src.loaded ? "ok" : "ko"} small">${src.loaded ? "chargé" : "pas encore chargé"} · schéma <code>${esc(src.schema)}</code></span></div>
+        ${Object.entries(src.figures).map(([k, v]) => `<div class="kv"><span>${esc(FIGURE_LABELS[k] || k)}</span><code>${esc(fmtFigure(v))}</code></div>`).join("")}
+      </div>`).join("");
+  } catch (e) { box.innerHTML = errHtml(e); icons(); }
+}
+async function runSync(btn) {
+  await busy(btn, async () => {
+    try {
+      const r = await api("POST", "/admin/sync", { admin: true });
+      snack(`${r.transit_stations ?? 0} stations Astuce, ${r.transit_tags_created + (r.lovelo_tags_created ?? 0)} badges posés`);
+      await Promise.all([loadSources(), loadCatalog()]);
+    } catch (e) { snack(e.message); }
+  });
+}
+
 /* ---------- header + tabs ---------- */
 function renderBalance() {
   $("#balanceText").textContent = S.me ? `${S.me.balance} pts` : "— pts";
@@ -597,7 +631,9 @@ function forgetUser(silent) {
 $("#newUser").onclick = (e) => newUser(e.currentTarget);
 $("#forgetUser").onclick = () => forgetUser(false);
 $("#adminKey").value = S.adminKey;
-$("#adminKey").onchange = () => { S.adminKey = $("#adminKey").value.trim(); store.set("adminKey", S.adminKey); refreshQr(); };
+$("#adminKey").onchange = () => { S.adminKey = $("#adminKey").value.trim(); store.set("adminKey", S.adminKey); refreshQr(); loadSources(); };
+$("#refreshSources").onclick = () => loadSources();
+$("#runSync").onclick = (e) => runSync(e.currentTarget);
 $("#apiBase").value = S.base;
 $("#apiBase").onchange = () => { S.base = $("#apiBase").value.trim().replace(/\/$/, ""); store.set("base", S.base); boot(); };
 $$("[data-toggle]").forEach((b) => (b.onclick = () => {
@@ -619,6 +655,6 @@ $$(".chip").forEach((c) => (c.onclick = () => {
 $("#zoneStrip").addEventListener("click", (e) => { const b = e.target.closest("[data-zone]"); if (b) openZone(b.dataset.zone); });
 
 async function boot() {
-  await Promise.all([checkDb(), loadCatalog(), loadMe()]);
+  await Promise.all([checkDb(), loadCatalog(), loadMe(), loadSources()]);
 }
 initMap(); renderTillMerchants(); renderReading(); icons(); boot();

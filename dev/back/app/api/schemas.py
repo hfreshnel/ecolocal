@@ -184,6 +184,23 @@ class VoucherOut(BaseModel):
     merchant_name: str
 
 
+class SourceOut(BaseModel):
+    source: Literal["velo", "compteurs", "transport", "riveo"]
+    label: str
+    schema_name: str = Field(alias="schema", description="Schéma PostgreSQL où la source écrit.")
+    loaded: bool = Field(description="Faux tant que le pipeline n'a pas créé ses tables.")
+    figures: dict[str, int | str | datetime | None] = Field(description="Chiffres clés ; *_estime(e)s = estimation PostgreSQL.")
+
+    model_config = {"populate_by_name": True}
+
+
+class SyncOut(BaseModel):
+    transit_stations: int | None = Field(None, description="Stations Astuce copiées depuis le schéma transport.")
+    transit_metro: int | None = None
+    transit_tags_created: int = 0
+    lovelo_tags_created: int | None = None
+
+
 class DisplayCodeOut(BaseModel):
     zone_id: str
     qr: str = Field(description="Contenu du QR affiché par l'écran de la zone.", examples=["riveo:zone:saint-marc:K3J7Q2WA"])

@@ -1,4 +1,14 @@
--- Riveo application tables. Replayable (IF NOT EXISTS). The pipeline tables (001, 002) are read-only for the API.
+-- Riveo application tables, in schema riveo (D31). Replayable (IF NOT EXISTS).
+-- The pipeline schemas (velo, public, transport...) belong to the pipelines: no foreign key, view or index here
+-- may depend on them, so that a pipeline can drop and reload its tables without touching Riveo data.
+
+-- Distance in metres (haversine), same formula as the pipelines' distance_m, owned by Riveo.
+CREATE OR REPLACE FUNCTION distance_m(lat1 float8, lon1 float8, lat2 float8, lon2 float8)
+RETURNS float8 LANGUAGE sql IMMUTABLE AS $$
+  SELECT 2 * 6371000 * asin(sqrt(
+           power(sin(radians(lat2 - lat1) / 2), 2)
+         + cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lon2 - lon1) / 2), 2)))
+$$;
 
 CREATE TABLE IF NOT EXISTS zones (
     zone_id      TEXT PRIMARY KEY,
@@ -13,7 +23,7 @@ CREATE TABLE IF NOT EXISTS zones (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Bus and metro stops (GTFS Astuce); Lovélo stations stay in lovelo_stations.
+-- Bus and metro stations, copied from the transport schema (Axel) by `python -m app.sync` (D30).
 CREATE TABLE IF NOT EXISTS transit_stops (
     stop_id   TEXT PRIMARY KEY,
     name      TEXT NOT NULL,
@@ -115,6 +125,3 @@ CREATE TABLE IF NOT EXISTS points_ledger (
         OR (reason = 'voucher' AND voucher_id IS NOT NULL AND amount < 0))
 );
 CREATE INDEX IF NOT EXISTS idx_ledger_user ON points_ledger (user_id, created_at DESC);
-
--- Speeds up the affluence query (arrivals per station over a time window).
-CREATE INDEX IF NOT EXISTS idx_lovelo_status_station_time ON lovelo_status (station_id, reported_at);

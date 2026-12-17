@@ -1,0 +1,23 @@
+# Local PostgreSQL shared by the two pipelines and the API (D31).
+#   RIVEO_PG_PASSWORD=<choose one> docker compose up -d
+#   python -m app.setup_db --admin-url postgresql://postgres:<same>@localhost:5434/postgres \
+#          --pipeline-schemas --env-out ../../../.secrets/riveo-local.env
+# Then hand METROPOLE_URI (PG_DSN) and VELO_URI (VELO_PG_DSN) to the pipelines, and run the API with that file.
+services:
+  postgres:
+    image: postgres:17
+    container_name: riveo-pg
+    environment:
+      POSTGRES_PASSWORD: ${RIVEO_PG_PASSWORD:?définir RIVEO_PG_PASSWORD}
+    ports:
+      - "5434:5432"
+    volumes:
+      - riveo-pgdata:/var/lib/postgresql/data
+    command: postgres -c shared_buffers=512MB -c work_mem=32MB -c max_wal_size=4GB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  riveo-pgdata:

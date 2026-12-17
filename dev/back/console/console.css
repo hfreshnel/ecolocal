@@ -316,6 +316,10 @@ button.p-card:hover { border-color: var(--vegetal); }
 .bs-sec h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .bs-sec h3 .lucide { width: 17px; height: 17px; color: var(--vegetal); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sources { display: grid; gap: 12px; }
+.source { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line, #DDE5DF); }
+.source:last-child { border-bottom: 0; padding-bottom: 0; }
+.source-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
 .kv { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; }
 .kv > span { color: var(--muted); min-width: 82px; }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 500; }

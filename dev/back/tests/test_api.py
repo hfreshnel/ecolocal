@@ -61,17 +61,19 @@ def test_a2_health_db(client):
 
 def test_a3_migrations_replayable(env):
     first, second = env.migrations
-    assert len(first) == 4 and second == []
+    assert first == ["003_riveo.sql"] and second == []
 
 
 def test_a4_app_role_cannot_write_pipeline(env):
     with psycopg.connect(env.app_uri) as conn:
-        for sql in ["INSERT INTO events (event_uid, title) VALUES (999, 'x')", "DELETE FROM lovelo_status",
-                    "UPDATE event_occurrences SET end_ts = end_ts"]:
+        for sql in ["INSERT INTO velo.events (event_uid, title) VALUES (999, 'x')", "DELETE FROM velo.lovelo_status",
+                    "UPDATE velo.event_occurrences SET end_ts = end_ts", "DELETE FROM public.counts_hourly",
+                    "INSERT INTO transport.agencies (gtfs_version, agency_id, agency_name, agency_timezone, data_nature) "
+                    "VALUES ('x', 'x', 'x', 'Europe/Paris', 'official_reference')"]:
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 conn.execute(sql)
             conn.rollback()
-        assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 5
+        assert conn.execute("SELECT COUNT(*) FROM velo.events").fetchone()[0] == 5
 
 
 # ---------------------------------------------------------------- B. map data

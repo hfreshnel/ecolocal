@@ -96,6 +96,16 @@
       <div class="kv"><span>Base</span><code id="dbState">—</code></div>
     </section>
 
+    <section class="bs-sec" aria-labelledby="sec-sources">
+      <h3 id="sec-sources"><i data-lucide="database"></i>Sources de données</h3>
+      <p class="muted small">Ce que chaque pipeline a chargé dans la base partagée. Après un chargement, « Synchroniser » copie les stations Astuce et pose un badge sur chaque nouvelle station.</p>
+      <div id="sources" class="sources"><p class="muted small">Collez la clé d'administration pour voir les sources.</p></div>
+      <div class="row">
+        <button class="btn ghost" id="refreshSources" type="button">Actualiser</button>
+        <button class="btn" id="runSync" type="button">Synchroniser les stations</button>
+      </div>
+    </section>
+
     <section class="bs-sec" aria-labelledby="sec-gps">
       <h3 id="sec-gps"><i data-lucide="locate-fixed"></i>Position GPS du téléphone</h3>
       <div class="seg" id="gpsMode" role="radiogroup" aria-label="Position">
