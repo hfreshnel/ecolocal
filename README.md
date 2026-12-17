@@ -1,4 +1,4 @@
-# ECOLOCAL — Riveo
+# ECOLOCAL — RIVÉO
 
 Projet de plateforme citoyenne pour la Métropole Rouen Normandie, conçu dans le cadre d’une réponse à un appel d’offres pédagogique.
 
@@ -62,7 +62,7 @@ L’indice du fil rouge compare les passages vélo pendant un événement aux m�
 
 ## Développement du POC Riveo
 
-L’application s’appelle **Riveo**. Son backend et son application Android sont regroupés dans [`dev/`](dev/README.md). Le mobile utilise Kotlin / Jetpack Compose avec une séparation en couches `domain`, `data` et `ui` ; le backend utilise Python / FastAPI. Les travaux de collecte restent séparés à la racine.
+L’application s’appelle **RIVÉO**. Son backend et son application Android sont regroupés dans [`dev/`](dev/README.md). Le mobile utilise Kotlin / Jetpack Compose avec une séparation en couches `domain`, `data` et `ui` ; le backend utilise Python / FastAPI. Les travaux de collecte restent séparés à la racine.
 
 ## État du dépôt
 

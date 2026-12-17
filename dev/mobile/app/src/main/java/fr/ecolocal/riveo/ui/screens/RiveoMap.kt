@@ -14,6 +14,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.ecolocal.riveo.domain.*
+import fr.ecolocal.riveo.ui.theme.*
+import androidx.compose.ui.graphics.toArgb
+import fr.ecolocal.riveo.R
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -25,7 +28,7 @@ import java.io.File
 
 @Composable
 fun RiveoMap(
-    events: List<RiveoEvent>, stops: List<TransportStop>, filter: String,
+    events: List<RiveoEvent>, stops: List<TransportStop>,
     focus: RiveoEvent?, recenter: Int, modifier: Modifier = Modifier,
     onEvent: (RiveoEvent) -> Unit, onStop: (TransportStop) -> Unit,
 ) {
@@ -61,23 +64,23 @@ fun RiveoMap(
         map.onResume()
         onDispose { lifecycle.removeObserver(observer); map.onPause(); map.onDetach() }
     }
-    LaunchedEffect(filter, events, stops, focus) {
+    LaunchedEffect(events, stops, focus) {
         map.overlays.clear()
         focus?.let { event ->
             map.overlays.add(Polygon(map).apply {
                 points = Polygon.pointsAsCircle(GeoPoint(event.latitude, event.longitude), event.radiusMeters)
-                fillPaint.color = 0x254CAF7A
-                outlinePaint.color = 0xFF4CAF7A.toInt()
+                fillPaint.color = BrandBlue.copy(alpha = .13f).toArgb()
+                outlinePaint.color = BrandBlue.toArgb()
                 outlinePaint.strokeWidth = 3f
             })
         }
-        stops.filter { filter == "Tout" || filter == it.kind.label }.forEach { stop ->
+        stops.forEach { stop ->
             map.overlays.add(Marker(map).apply {
                 position = GeoPoint(stop.latitude, stop.longitude)
                 val (label, color) = when (stop.kind) {
-                    TransportKind.BUS -> "B" to 0xFF8ED1FC.toInt()
-                    TransportKind.METRO -> "M" to 0xFFC9B6FF.toInt()
-                    TransportKind.BIKE -> "V" to 0xFFDBF36A.toInt()
+                    TransportKind.BUS -> "B" to BrandBlue.toArgb()
+                    TransportKind.METRO -> "M" to Teal.toArgb()
+                    TransportKind.BIKE -> "V" to Yellow.toArgb()
                 }
                 icon = markerIcon(context.resources, label, color, false)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -85,10 +88,10 @@ fun RiveoMap(
                 setOnMarkerClickListener { _, _ -> stopCallback(stop); true }
             })
         }
-        if (filter == "Tout" || filter == "Événements") events.forEach { event ->
+        events.forEach { event ->
             map.overlays.add(Marker(map).apply {
                 position = GeoPoint(event.latitude, event.longitude)
-                icon = markerIcon(context.resources, "E", 0xFFFF7A6B.toInt(), event.id == focus?.id)
+                icon = markerIcon(context.resources, "E", Orange.toArgb(), event.id == focus?.id)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 title = event.name
                 setOnMarkerClickListener { _, _ -> eventCallback(event); true }
@@ -100,7 +103,7 @@ fun RiveoMap(
         focus?.let { map.controller.animateTo(GeoPoint(it.latitude, it.longitude)); map.controller.setZoom(15.3) }
     }
     LaunchedEffect(recenter) {
-        if (recenter > 0) {
+        if (recenter > 0 && focus == null) {
             map.controller.animateTo(GeoPoint(49.4354, 1.0890))
             map.controller.setZoom(14.1)
         }
@@ -119,9 +122,9 @@ private fun markerIcon(resources: android.content.res.Resources, text: String, c
     canvas.drawCircle(size / 2, size / 2, size * 0.44f, paint)
     paint.color = color
     canvas.drawCircle(size / 2, size / 2, size * 0.37f, paint)
-    paint.color = 0xFF12372A.toInt()
+    paint.color = if (color == BrandBlue.toArgb()) android.graphics.Color.WHITE else Night.toArgb()
     paint.textSize = size * 0.38f
-    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    paint.typeface = Typeface.create(resources.getFont(R.font.montserrat), Typeface.BOLD)
     paint.textAlign = Paint.Align.CENTER
     canvas.drawText(text, size / 2, size / 2 - (paint.ascent() + paint.descent()) / 2, paint)
     return BitmapDrawable(resources, bitmap)

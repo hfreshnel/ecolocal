@@ -1,8 +1,14 @@
 <resources>
-    <style name="RiveoScannerTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#4CAF7A</item>
-        <item name="android:statusBarColor">#12372A</item>
-        <item name="android:navigationBarColor">#12372A</item>
+    <style name="RiveoAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/montserrat</item>
+        <item name="android:colorAccent">#2B4FFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FAFAF6</item>
+    </style>
+    <style name="RiveoScannerTheme" parent="RiveoAppTheme">
+        <item name="android:colorAccent">#2B4FFF</item>
+        <item name="android:statusBarColor">#111A31</item>
+        <item name="android:navigationBarColor">#111A31</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

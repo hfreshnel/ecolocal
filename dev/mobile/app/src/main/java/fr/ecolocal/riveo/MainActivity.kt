@@ -50,9 +50,11 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val passages by model.passages.collectAsStateWithLifecycle()
+            val favorites by model.favorites.collectAsStateWithLifecycle()
             RiveoTheme {
                 RiveoApp(
                     events = model.events, stops = model.stops, passages = passages,
+                    archivedEvents = model.archivedEvents, favorites = favorites, onFavorite = model::toggleFavorite,
                     onBegin = model::begin, onQr = ::scanQr,
                     onNfc = { id -> nfcEventId = id; enableNfcReader() },
                     nfcEventId = nfcEventId, nfcAvailable = nfcAdapter != null,

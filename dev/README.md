@@ -1,4 +1,4 @@
-# Riveo — POC
+# RIVÉO — POC
 
 Riveo est le nom de l’application du projet ECOLOCAL. Le travail de développement est regroupé ici ; la collecte des données reste à la racine du dépôt et est prise en charge séparément.
 

@@ -57,4 +57,19 @@ class MockPersistenceTest {
         repo.reset()
         assertTrue(repository().passages().isEmpty())
     }
+
+    @Test fun favoritesPersistWithoutStartingOrDeletingAPassage() {
+        val repo = repository()
+        val id = repo.events.first().id
+        repo.toggleFavorite(id)
+        assertEquals(setOf(id), repository().favorites())
+        assertTrue(repository().passages().isEmpty())
+        repo.validateQr(id)
+        repo.toggleFavorite(id)
+        assertTrue(repository().favorites().isEmpty())
+        assertTrue(repository().passages().single().qrValidated)
+        repo.toggleFavorite(id)
+        repo.reset()
+        assertTrue(repository().favorites().isEmpty())
+    }
 }

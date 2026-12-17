@@ -10,7 +10,6 @@ import org.json.JSONObject
 class MockRiveoRepository(context: Context, storageName: String = "riveo_demo_v1") : RiveoRepository {
     private val preferences = context.getSharedPreferences(storageName, Context.MODE_PRIVATE)
     override val events = DemoCatalog.events
-    override val stops = DemoCatalog.stops
     private val state = linkedMapOf<String, Passage>()
 
     init {
@@ -33,11 +32,30 @@ class MockRiveoRepository(context: Context, storageName: String = "riveo_demo_v1
         }
     }
 
+    override val archivedEvents = (favorites() + state.keys)
+        .filterNot { id -> events.any { it.id == id } }
+        .mapNotNull(DemoCatalog::archivedEvent)
+
+    override val stops = DemoCatalog.stops.map { stop ->
+        val linked = archivedEvents.filter { event ->
+            stop.eventIds.any { it.drop(10) == event.id.drop(10) }
+        }
+        stop.copy(eventIds = stop.eventIds + linked.map { it.id })
+    }
+
+    override fun favorites() = preferences.getStringSet("favorites", emptySet()).orEmpty().toSet()
+
+    @Synchronized override fun toggleFavorite(eventId: String) {
+        val ids = favorites()
+        val updated = if (eventId in ids) ids - eventId else ids + eventId
+        preferences.edit().putStringSet("favorites", updated).apply()
+    }
+
     @Synchronized override fun passages(): List<Passage> = state.values.toList()
 
     @Synchronized override fun begin(eventId: String): Passage {
         state[eventId]?.let { return it }
-        val event = events.first { it.id == eventId }
+        val event = (events + archivedEvents).first { it.id == eventId }
         val passage = Passage(event.id, event.name, event.zone, event.basePoints, event.multiplier)
         state[eventId] = passage
         save()
@@ -69,6 +87,7 @@ class MockRiveoRepository(context: Context, storageName: String = "riveo_demo_v1
 
     @Synchronized override fun reset() {
         state.clear()
+        preferences.edit().remove("favorites").apply()
         save()
     }
 }

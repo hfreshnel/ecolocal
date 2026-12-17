@@ -7,27 +7,37 @@ object DemoCatalog {
     private val today = LocalDate.now()
     private fun event(
         id: String, name: String, category: String, hour: Int, place: String, zone: String,
-        lat: Double, lon: Double, description: String, multiplier: Int, attendance: String,
+        lat: Double, lon: Double, description: String, count: Int, photo: EventPhoto, tag: String,
         tomorrow: Boolean = false,
     ) = RiveoEvent(
         id = "${today}-$id", name = name, category = category,
         startsAt = today.plusDays(if (tomorrow) 1 else 0).atTime(hour, 0),
         endsAt = today.plusDays(if (tomorrow) 1 else 0).atTime(hour + 2, 0),
         place = place, zone = zone, latitude = lat, longitude = lon,
-        description = description, basePoints = 100, multiplier = multiplier, attendance = attendance,
+        description = description, basePoints = 100, passageCount = count, photo = photo, tag = tag,
     )
     val events = listOf(
         event("quais", "Les quais en mouvement", "Rencontre", 18, "Quai de la Bourse", "Quais rive droite", 49.4380, 1.0917,
-            "Une rencontre au bord de la Seine pour découvrir les initiatives locales et profiter des quais autrement.", 3, "Forte"),
+            "Une rencontre au bord de la Seine pour découvrir les initiatives locales et profiter des quais autrement.", 780, EventPhoto.QUAYS, "Bords de Seine"),
         event("saint-sever", "Le marché des idées locales", "Marché", 17, "Place Saint-Sever", "Saint-Sever · rive gauche", 49.4309, 1.0864,
-            "Artisans, associations et projets de quartier se retrouvent autour d'une consommation plus locale.", 2, "Soutenue"),
+            "Artisans, associations et projets de quartier se retrouvent autour d'une consommation plus locale.", 480, EventPhoto.MARKET, "Circuit court"),
         event("jardin", "Pause verte au jardin", "Atelier", 15, "Jardin des Plantes", "Jardin des Plantes", 49.4226, 1.0780,
-            "Un moment pour échanger autour de la nature en ville et des petits gestes du quotidien.", 1, "Habituelle", true),
+            "Un moment pour échanger autour de la nature en ville et des petits gestes du quotidien.", 150, EventPhoto.GARDEN, "Nature", true),
         event("hotel", "Rouen fait sa seconde main", "Découverte", 14, "Place de l’Hôtel de Ville", "Hôtel de Ville", 49.4437, 1.0994,
-            "Découvrez des initiatives de réemploi et les acteurs qui donnent une seconde vie aux objets.", 2, "Soutenue", true),
+            "Découvrez des initiatives de réemploi et les acteurs qui donnent une seconde vie aux objets.", 360, EventPhoto.REUSE, "Réemploi", true),
         event("prairie", "La rive gauche s’anime", "Rencontre", 16, "Prairie Saint-Sever", "Prairie Saint-Sever", 49.4329, 1.0984,
-            "Une sortie sur la rive gauche, entre découvertes, échanges et mobilités du quotidien.", 3, "Forte"),
+            "Une sortie sur la rive gauche, entre découvertes, échanges et mobilités du quotidien.", 920, EventPhoto.BIKES, "Mobilité douce"),
     )
+    // L’identifiant historique contient la date de création du catalogue,
+    // y compris pour les sorties du lendemain.
+    fun archivedEvent(id: String): RiveoEvent? {
+        val date = runCatching { LocalDate.parse(id.take(10)) }.getOrNull() ?: return null
+        val template = events.find { it.id.drop(10) == id.drop(10) } ?: return null
+        val offset = date.toEpochDay() - today.toEpochDay()
+        return template.copy(id = id, startsAt = template.startsAt.plusDays(offset),
+            endsAt = template.endsAt.plusDays(offset))
+    }
+
     private fun ids(vararg indexes: Int) = indexes.map { events[it].id }.toSet()
     val stops = listOf(
         TransportStop("m1", "Théâtre des Arts", TransportKind.METRO, 49.4395, 1.0895, "Métro · prochain passage dans 3 min", ids(0)),

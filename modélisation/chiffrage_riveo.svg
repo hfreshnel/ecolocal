@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#FAFAF6"/>
+<text x="64" y="55.12" fill="#2B4FFF" font-family="Ubuntu, sans-serif" font-size="22" font-weight="700">RIVÉO / ECOLOCAL</text>
+<text x="64" y="126.96000000000001" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="51" font-weight="700">Quel budget pour lancer le pilote ?</text>
+<text x="66" y="169.96" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="26" font-weight="400">Android  ·  1 000 utilisateurs actifs mensuels  ·  Première année</text>
+<rect x="64" y="222" width="964" height="148" rx="18" fill="#FFFFFF" stroke="#E1E4EB"/>
+<rect x="64" y="222" width="8" height="148" rx="3" fill="#2B4FFF" stroke="#2B4FFF"/>
+<rect x="88" y="244" width="42" height="34" rx="8" fill="#EDF0FF" stroke="#EDF0FF"/>
+<text x="97" y="266.24" fill="#2B4FFF" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">01</text>
+<text x="145" y="266.24" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">PRÉPARATION INITIALE</text>
+<text x="90" y="336.12" fill="#2B4FFF" font-family="Ubuntu, sans-serif" font-size="47" font-weight="700">21–42 k€</text>
+<text x="390" y="315.08" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="23" font-weight="700">Finaliser le POC et mettre en service</text>
+<text x="390" y="350.16" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="21" font-weight="400">35–70 jours de travail valorisés à 600 €/jour</text>
+<rect x="64" y="390" width="964" height="148" rx="18" fill="#FFFFFF" stroke="#E1E4EB"/>
+<rect x="64" y="390" width="8" height="148" rx="3" fill="#00B7A7" stroke="#00B7A7"/>
+<rect x="88" y="412" width="42" height="34" rx="8" fill="#E0F4EF" stroke="#E0F4EF"/>
+<text x="97" y="434.24" fill="#00B7A7" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">02</text>
+<text x="145" y="434.24" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">EXPLOITATION SUR 12 MOIS</text>
+<text x="90" y="504.12" fill="#00B7A7" font-family="Ubuntu, sans-serif" font-size="47" font-weight="700">9,6 k€</text>
+<text x="390" y="483.08" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="23" font-weight="700">800 €/mois pour faire fonctionner le service</text>
+<text x="390" y="518.16" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="21" font-weight="400">200 € de services techniques + 600 € de maintenance</text>
+<rect x="64" y="558" width="964" height="148" rx="18" fill="#FFFFFF" stroke="#E1E4EB"/>
+<rect x="64" y="558" width="8" height="148" rx="3" fill="#FF5A1F" stroke="#FF5A1F"/>
+<rect x="88" y="580" width="42" height="34" rx="8" fill="#FFF0E8" stroke="#FFF0E8"/>
+<text x="97" y="602.24" fill="#FF5A1F" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">03</text>
+<text x="145" y="602.24" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="19" font-weight="700">ENVELOPPE DE BONS SUR 12 MOIS</text>
+<text x="90" y="672.12" fill="#FF5A1F" font-family="Ubuntu, sans-serif" font-size="47" font-weight="700">12 k€</text>
+<text x="390" y="651.08" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="23" font-weight="700">1 000 €/mois de bons financés</text>
+<text x="390" y="686.16" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="21" font-weight="400">Hypothèse : 200 personnes × un bon de 5 € par mois</text>
+<rect x="1060" y="222" width="476" height="484" rx="24" fill="#111A31" stroke="#111A31"/>
+<text x="1092" y="274.08" fill="#FFFFFF" font-family="Ubuntu, sans-serif" font-size="23" font-weight="700">BUDGET DE PREMIÈRE ANNÉE</text>
+<text x="1092" y="395.08" fill="#FFD42A" font-family="Ubuntu, sans-serif" font-size="73" font-weight="700">43–64 k€</text>
+<text x="1094" y="444.96" fill="#FFFFFF" font-family="Ubuntu, sans-serif" font-size="26" font-weight="400">Enveloppe indicative HT</text>
+<rect x="1092" y="472" width="412" height="2" rx="0" fill="#35405B" stroke="#35405B"/>
+<text x="1094" y="531.76" fill="#FFFFFF" font-family="Ubuntu, sans-serif" font-size="31" font-weight="700">Dont 21,6 k€ / an</text>
+<text x="1094" y="571.0" fill="#C9D0E0" font-family="Ubuntu, sans-serif" font-size="25" font-weight="400">d’exploitation et de bons</text>
+<rect x="1092" y="610" width="412" height="56" rx="12" fill="#FFD42A" stroke="#FFD42A"/>
+<text x="1111" y="647.12" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="22" font-weight="700">Bons financés intégralement</text>
+<text x="66" y="767.08" fill="#111A31" font-family="Ubuntu, sans-serif" font-size="23" font-weight="700">À préciser avec le réseau de transport</text>
+<text x="66" y="802.16" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="21" font-weight="400">Accès aux validations et intégration transport exclus, ainsi que l’iOS, la communication et l’animation partenaires.</text>
+<text x="66" y="849.28" fill="#626A7C" font-family="Ubuntu, sans-serif" font-size="18" font-weight="400">Estimation de cadrage · 17 décembre 2026 · Sources et détail des hypothèses dans les notes</text>
+</svg>

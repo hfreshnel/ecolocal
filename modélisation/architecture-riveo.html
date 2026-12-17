@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RIVÉO · Architecture et coûts</title>
+<style>
+@font-face{font-family:Montserrat;src:url("../dev/mobile/app/src/main/res/font/montserrat.ttf");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf6;color:#111a31;font:16px/1.55 Montserrat,Arial,sans-serif}
+main{width:min(1200px,91%);margin:0 auto;padding-bottom:5rem}
+header,summary{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+header{padding:1.5rem 0;border-bottom:1px solid #d5dae4;font-size:.85rem;font-weight:600}
+strong{font-size:1.7rem;color:#2b4fff;letter-spacing:-.05em}
+small{font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:#2b4fff}
+section{margin:clamp(2rem,6vw,5rem) 0}
+h1{font-size:clamp(2rem,4vw,3.55rem);line-height:1.13;letter-spacing:-.05em;margin:.55rem 0 2.8rem}
+ol{display:grid;grid-template-columns:repeat(5,1fr);padding:0;list-style:none;gap:24px}
+li{position:relative}
+li:not(:last-child)::after{content:"";position:absolute;top:36px;left:84px;right:-12px;height:2px;background:#a5b4df}
+li:not(:last-child)::before{content:"";position:absolute;top:32px;right:-12px;width:8px;height:8px;border:solid #2b4fff;border-width:2px 2px 0 0;transform:rotate(45deg);z-index:1}
+svg{display:block;width:74px;height:74px;padding:17px;border-radius:22px;background:#2b4fff;color:white;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+li:nth-child(2) svg{background:#00b7a7;color:#111a31}
+li:nth-child(3) svg{background:#111a31}
+li:nth-child(4) svg{background:#ffd42a;color:#111a31}
+li:last-child svg{background:#ff5a1f;color:#111a31}
+h2{font-size:clamp(1rem,1.5vw,1.25rem);letter-spacing:-.035em;margin:1.2rem 0 .45rem}
+p{margin:0;font-size:.92rem;color:#48546a}
+aside{margin-top:2rem;padding:1rem 1.25rem;background:#edf0ff;border-radius:12px;font-size:.9rem}
+details{background:#111a31;color:white;border-radius:20px;padding:0 clamp(1.25rem,3vw,2.4rem)}
+summary{cursor:pointer;padding:1.6rem 0;list-style:none;font-weight:650;font-size:1.25rem}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:#ffd42a;font-size:1.8rem}
+details[open] summary:after{content:"−"}
+summary small{display:block;color:#89e9de;margin-bottom:.3rem}
+dl{margin:0}
+dl div{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-top:1px solid #39425a;padding:1rem 0}
+dt span,details p{display:block;color:#c5cde0;font-size:.85rem}
+dd{margin:0;font-weight:700;white-space:nowrap}
+dl div:last-child{color:#ffd42a;font-weight:700}
+details p{padding:0 0 1.6rem}
+a{color:inherit;text-underline-offset:3px}
+@media(max-width:950px){
+ol{grid-template-columns:1fr}
+li{display:grid;grid-template-columns:56px 1fr;column-gap:18px}
+svg{grid-row:1/3;width:56px;height:56px;padding:12px;border-radius:16px}
+h2{margin:0 0 .2rem;font-size:1.1rem}
+li:not(:last-child)::after{left:27px;top:62px;bottom:-14px;height:auto;width:2px}
+li:not(:last-child)::before{left:23px;top:auto;bottom:-14px;transform:rotate(135deg)}
+header span{text-align:right}
+h1{margin-bottom:2rem}
+dl div{flex-wrap:wrap;gap:.3rem}
+}
+</style>
+<main>
+<header><strong>RIVÉO</strong><span>ECOLOCAL · Métropole Rouen Normandie</span></header>
+<section>
+<small>Architecture cible</small>
+<h1>De la collecte au déploiement</h1>
+<ol>
+<li>
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+<h2>Collecte</h2>
+<p>Récupérer les événements OpenAgenda, les comptages vélo et les données Lovélo et Astuce.</p>
+</li>
+<li>
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18l-7 9v6l-4 2v-8Z"/></svg>
+<h2>Traitement</h2>
+<p>Nettoyer les données, retirer les doublons et rattacher les lieux aux zones de la Métropole.</p>
+</li>
+<li>
+<svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/></svg>
+<h2>Stockage</h2>
+<p>Conserver les données dans PostgreSQL et calculer les indicateurs par zone en SQL.</p>
+</li>
+<li>
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+<h2>API</h2>
+<p>Fournir à l’application Android les événements, les stations et les indicateurs via FastAPI.</p>
+</li>
+<li>
+<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 19h2M12 15V6m-4 4 4-4 4 4"/></svg>
+<h2>Déploiement</h2>
+<p>Héberger les traitements, la base et l’API, puis distribuer RIVÉO sur Android.</p>
+</li>
+</ol>
+<aside><b>État du prototype</b> — L’application Android utilise encore des données simulées. Le raccordement à l’API reste à réaliser.</aside>
+</section>
+<details>
+<summary><span><small>Coûts estimés · Année 1</small>Pilote Android · 1 000 utilisateurs actifs par mois</span></summary>
+<dl>
+<div><dt>Finalisation et mise en service<span>35 à 70 jours à 600 € par jour</span></dt><dd>21 000 à 42 000 €</dd></div>
+<div><dt>Exploitation sur 12 mois<span>200 € de services techniques et 600 € de maintenance par mois</span></dt><dd>9 600 €</dd></div>
+<div><dt>Bons d’achat sur 12 mois<span>200 bons de 5 € par mois, financés intégralement</span></dt><dd>12 000 €</dd></div>
+<div><dt>Total indicatif HT</dt><dd>42 600 à 63 600 €</dd></div>
+</dl>
+<p>Hypothèses du 17 décembre 2026, hors accès aux validations et intégration au réseau de transport, iOS, communication et animation des partenaires. <a href="chiffrage_riveo.pdf">Consulter le chiffrage du pilote (PDF)</a></p>
+</details>
+</main>
+</html>

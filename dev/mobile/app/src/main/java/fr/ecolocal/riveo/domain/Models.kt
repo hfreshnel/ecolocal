@@ -15,10 +15,25 @@ data class RiveoEvent(
     val longitude: Double,
     val description: String,
     val basePoints: Int,
-    val multiplier: Int,
-    val attendance: String,
+    val passageCount: Int,
+    val photo: EventPhoto,
+    val tag: String,
     val radiusMeters: Double = 500.0,
-)
+) {
+    val multiplier get() = ZoneTraffic.multiplier(passageCount)
+}
+
+enum class EventPhoto { QUAYS, MARKET, GARDEN, REUSE, BIKES }
+
+/** Seuils inclusifs de démonstration partagés par le compteur, les cartes et le crédit. */
+object ZoneTraffic {
+    val thresholds = listOf(0, 250, 600, 1000)
+    val maximum = thresholds.last()
+    fun multiplier(count: Int): Int {
+        require(count >= 0)
+        return thresholds.count { count >= it }
+    }
+}
 
 enum class TransportKind(val label: String) { BUS("Bus"), METRO("Métro"), BIKE("Lovélo") }
 
@@ -49,6 +64,9 @@ data class Passage(
 interface RiveoRepository {
     val events: List<RiveoEvent>
     val stops: List<TransportStop>
+    val archivedEvents: List<RiveoEvent>
+    fun favorites(): Set<String>
+    fun toggleFavorite(eventId: String)
     fun passages(): List<Passage>
     fun begin(eventId: String): Passage
     fun validateQr(eventId: String): Passage
