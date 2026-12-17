@@ -40,4 +40,4 @@ def test_parkings_read_lon_lat_order(tmp_path):
            "id_osm;coordonneesxy;capacite;capacite_cargo;type_accroche;mobilier;acces;gratuit;source;date_maj;commentaire;id_local;code_com\n"
            "1;[1.10,49.44];8;0;CADRE;ARCEAU;LIBRE ACCES;VRAI;MRN;2023-01-11; ;46;76540\n")
     row = real_data.load_parkings(str(tmp_path))[0]
-    assert row[0] == "mrn-46" and row[2] == 49.44 and row[3] == 1.10 and row[4] == 8 and row[8] is True
+    assert row[0] == "46" and row[2] == 49.44 and row[3] == 1.10 and row[4] == 8 and row[8] is True

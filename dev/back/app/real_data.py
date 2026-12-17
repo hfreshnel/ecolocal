@@ -76,7 +76,7 @@ def load_parkings(folder: str) -> list[tuple]:
     with open(_latest(folder, "stationnements_cyclables_*.csv"), encoding="utf-8") as f:
         for r in csv.DictReader(f, delimiter=";"):
             lon, lat = json.loads(r["coordonneesxy"])
-            rows.append((f"mrn-{r['id_local']}", r["code_com"] or None, lat, lon, int(r["capacite"] or 0),
+            rows.append((r['id_local'] or r['id_osm'], r["code_com"] or None, lat, lon, int(r["capacite"] or 0),
                          int(r["capacite_cargo"] or 0), (r["mobilier"] or "").lower() or None,
                          (r["acces"] or "").lower() or None, r["gratuit"] == "VRAI", None, None,
                          date.fromisoformat(r["date_maj"]) if r["date_maj"] else None))
