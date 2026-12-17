@@ -76,3 +76,15 @@ branche `tests`). Résultats : `TEST-REPORT.md`.
 | G3 | Les routes d'administration refusent l'accès sans la bonne clé (401). |
 | G4 | Aucun secret dans le dépôt (`git grep` des mots de passe Neon : aucun résultat). |
 | G5 | L'API lancée avec uvicorn sur la base staging répond sur un parcours complet (essai manuel par requêtes HTTP). |
+
+## H. Staging en ligne (https://riveo-staging.kete.digital)
+
+Écrits avant le premier déploiement, le 17 décembre.
+
+| # | Critère |
+|---|---|
+| H1 | `/health` répond 200 en HTTPS avec un certificat valide. |
+| H2 | `/health/db` répond 200 et compte les 13 zones de la base staging. |
+| H3 | La version servie est la bonne : `/openapi.json` annonce la version 0.3.0 et 20 chemins ; `/docs` s'affiche. |
+| H4 | Parcours complet en HTTPS : utilisateur, passage, badge, QR + GPS, points crédités, bon émis puis encaissé une seule fois. |
+| H5 | Les routes d'administration refusent l'accès sans clé (401). |

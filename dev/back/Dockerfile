@@ -8,7 +8,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf 
 
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# The server network drops connections to PyPI: wait longer and retry.
+RUN pip install --timeout 120 --retries 10 -r requirements.txt
 
 COPY app ./app
 COPY migrations ./migrations
