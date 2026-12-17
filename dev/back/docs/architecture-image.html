@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Architecture du backend Riveo (image)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;background:#e9eaec}
+body{width:1600px;height:1000px;font-family:Geist,system-ui,sans-serif;color:#111214}
+svg{display:block}
+</style>
+</head>
+<body>
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-label="Architecture du backend Riveo : deux pipelines écrivent chacun leur schéma d'une base PostgreSQL partagée ; l'API FastAPI lit ces schémas, écrit le schéma riveo et sert l'app mobile, la console et les commerces ; un passage valide le transport par badge NFC puis la présence par QR et GPS ; les points valent la base fois palier d'affluence plus bonus de rive.">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#111214"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ff4f00"/></marker>
+  </defs>
+
+  <!-- title band -->
+  <rect x="0" y="0" width="1600" height="110" fill="#111214"/>
+  <text x="48" y="58" font-size="38" font-weight="600" fill="#fff">Architecture du backend Riveo</text>
+  <text x="48" y="90" font-size="18" fill="#c9ccd1">Une API qui récompense la présence dans une zone après un trajet en bus, métro ou Lovélo, sur une base partagée avec les pipelines de données.</text>
+
+  <!-- column headers -->
+  <g font-size="14" fill="#555a61" font-weight="500">
+    <text x="48" y="150">SOURCES DE DONNÉES</text>
+    <text x="430" y="150">BASE POSTGRESQL 17 PARTAGÉE</text>
+    <text x="860" y="150">API RIVEO · FASTAPI</text>
+    <text x="1330" y="150">CLIENTS</text>
+  </g>
+
+  <!-- sources -->
+  <g>
+    <rect x="48" y="175" width="290" height="150" rx="8" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+    <text x="68" y="210" font-size="20" font-weight="600">Pipeline vélo · Pena</text>
+    <text x="68" y="240" font-size="15">Lovélo (GBFS) : stations, relevés</text>
+    <text x="68" y="264" font-size="15">OpenAgenda : événements</text>
+    <text x="68" y="288" font-size="15">Stationnements vélo</text>
+    <text x="68" y="312" font-size="13" fill="#555a61" font-family="Geist Mono">rôle etl_velo</text>
+
+    <rect x="48" y="370" width="290" height="170" rx="8" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+    <text x="68" y="405" font-size="20" font-weight="600">Fil rouge + Axel</text>
+    <text x="68" y="435" font-size="15">Compteurs vélo (35 points)</text>
+    <text x="68" y="459" font-size="15">GTFS Astuce : arrêts, lignes, horaires</text>
+    <text x="68" y="483" font-size="15">Temps réel : positions, retards</text>
+    <text x="68" y="507" font-size="15">Fréquentation simulée</text>
+    <text x="68" y="530" font-size="13" fill="#555a61" font-family="Geist Mono">rôle etl_metropole</text>
+  </g>
+
+  <!-- database -->
+  <rect x="430" y="165" width="350" height="440" rx="12" fill="none" stroke="#111214" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <g>
+    <rect x="455" y="190" width="300" height="110" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="475" y="225" font-size="20" font-weight="600" font-family="Geist Mono">velo</text>
+    <text x="475" y="254" font-size="15">stations et relevés Lovélo,</text>
+    <text x="475" y="276" font-size="15">événements, parkings vélo</text>
+
+    <rect x="455" y="325" width="300" height="120" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="475" y="360" font-size="18" font-weight="600" font-family="Geist Mono">public · transport</text>
+    <text x="475" y="384" font-size="15" font-family="Geist Mono">realtime · simulation</text>
+    <text x="475" y="414" font-size="15">compteurs, arrêts, lignes,</text>
+    <text x="475" y="434" font-size="15">temps réel (jusqu'à 15 Go)</text>
+
+    <rect x="455" y="480" width="300" height="105" rx="8" fill="#fff" stroke="#ff4f00" stroke-width="3"/>
+    <text x="475" y="515" font-size="20" font-weight="600" font-family="Geist Mono">riveo</text>
+    <text x="475" y="544" font-size="15">zones, badges, utilisateurs,</text>
+    <text x="475" y="566" font-size="15">passages, points, commerces, bons</text>
+  </g>
+
+  <!-- API -->
+  <rect x="860" y="165" width="390" height="440" rx="12" fill="#f6f6f7" stroke="#ff4f00" stroke-width="3"/>
+  <g>
+    <rect x="890" y="190" width="330" height="80" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="910" y="222" font-size="18" font-weight="600">Routes · app/api</text>
+    <text x="910" y="250" font-size="14">23 routes, OpenAPI sur /docs, jeton anonyme</text>
+    <rect x="890" y="300" width="330" height="80" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="910" y="332" font-size="18" font-weight="600">Services · app/services</text>
+    <text x="910" y="360" font-size="14">passage, points, bons (une transaction)</text>
+    <rect x="890" y="410" width="155" height="95" rx="8" fill="#fff" stroke="#ff4f00" stroke-width="2"/>
+    <text x="905" y="442" font-size="17" font-weight="600">Domaine</text>
+    <text x="905" y="466" font-size="13">règles pures :</text>
+    <text x="905" y="486" font-size="13">preuves, paliers</text>
+    <rect x="1065" y="410" width="155" height="95" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="1080" y="442" font-size="17" font-weight="600">Données</text>
+    <text x="1080" y="466" font-size="13">requêtes SQL,</text>
+    <text x="1080" y="486" font-size="13">affluence</text>
+    <text x="890" y="540" font-size="14" fill="#555a61">app.sync : stations Astuce + badges</text>
+    <text x="890" y="564" font-size="14" fill="#555a61">app.setup_db : schémas, rôles, droits</text>
+    <text x="890" y="588" font-size="14" fill="#555a61">44 tests sur une vraie base PostgreSQL</text>
+  </g>
+  <g stroke="#111214" stroke-width="1.5" marker-end="url(#ar)">
+    <line x1="1055" y1="270" x2="1055" y2="298"/>
+    <line x1="1000" y1="380" x2="968" y2="408"/>
+    <line x1="1110" y1="380" x2="1142" y2="408"/>
+  </g>
+
+  <!-- clients -->
+  <g>
+    <rect x="1330" y="185" width="225" height="95" rx="8" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+    <text x="1350" y="220" font-size="19" font-weight="600">App mobile</text>
+    <text x="1350" y="246" font-size="14">Android (Kotlin, Compose)</text>
+    <text x="1350" y="266" font-size="13" fill="#555a61">carte, passages, points</text>
+    <rect x="1330" y="315" width="225" height="95" rx="8" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+    <text x="1350" y="350" font-size="19" font-weight="600">Console de test</text>
+    <text x="1350" y="376" font-size="14">écrans du mobile</text>
+    <text x="1350" y="396" font-size="13" fill="#555a61">+ badge, QR, GPS simulés</text>
+    <rect x="1330" y="445" width="225" height="95" rx="8" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+    <text x="1350" y="480" font-size="19" font-weight="600">Commerces</text>
+    <text x="1350" y="506" font-size="14">encaissent les bons</text>
+    <text x="1350" y="526" font-size="13" fill="#555a61">clé X-Merchant-Key</text>
+  </g>
+
+  <!-- arrows sources -> db -->
+  <g stroke="#111214" stroke-width="1.6" marker-end="url(#ar)">
+    <line x1="338" y1="250" x2="453" y2="245"/>
+    <line x1="338" y1="455" x2="453" y2="390"/>
+  </g>
+  <g font-size="14" fill="#111214"><text x="365" y="238">écrit</text><text x="362" y="410">écrit</text></g>
+  <!-- api -> db -->
+  <g stroke="#111214" stroke-width="1.6" marker-end="url(#ar)">
+    <line x1="860" y1="245" x2="757" y2="245"/>
+    <line x1="860" y1="385" x2="757" y2="385"/>
+  </g>
+  <line x1="860" y1="532" x2="757" y2="532" stroke="#ff4f00" stroke-width="2.5" marker-end="url(#ao)" marker-start="url(#ao)"/>
+  <g font-size="14"><text x="795" y="236">lit</text><text x="795" y="376">lit</text><text x="792" y="520" fill="#ff4f00" font-weight="600">lit, écrit</text></g>
+  <!-- sync inside db -->
+  <line x1="605" y1="445" x2="605" y2="478" stroke="#111214" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="615" y="467" font-size="13">app.sync</text>
+  <!-- clients -> api -->
+  <g stroke="#111214" stroke-width="1.6" marker-end="url(#ar)">
+    <line x1="1330" y1="232" x2="1252" y2="232"/>
+    <line x1="1330" y1="362" x2="1252" y2="362"/>
+    <line x1="1330" y1="492" x2="1252" y2="492"/>
+  </g>
+  <text x="1291" y="220" font-size="12" text-anchor="middle">HTTP · JSON</text>
+
+  <!-- bottom: passage flow -->
+  <rect x="48" y="640" width="1000" height="320" rx="10" fill="#f6f6f7" stroke="#111214" stroke-width="1.5"/>
+  <text x="74" y="680" font-size="20" font-weight="600">Un passage : le transport d'abord, la présence ensuite</text>
+  <g>
+    <rect x="74" y="710" width="270" height="110" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="94" y="745" font-size="17" font-weight="600">1. Ouvrir le passage</text>
+    <text x="94" y="772" font-size="14" font-family="Geist Mono">POST /passages</text>
+    <text x="94" y="798" font-size="14">palier d'affluence figé</text>
+    <rect x="404" y="710" width="270" height="110" rx="8" fill="#fff" stroke="#111214" stroke-width="1.5"/>
+    <text x="424" y="745" font-size="17" font-weight="600">2. Badge NFC à l'arrêt</text>
+    <text x="424" y="772" font-size="14" font-family="Geist Mono">POST …/transport</text>
+    <text x="424" y="798" font-size="14">signature AES-CMAC, anti-rejeu</text>
+    <rect x="734" y="710" width="290" height="110" rx="8" fill="#fff" stroke="#ff4f00" stroke-width="2.5"/>
+    <text x="754" y="745" font-size="17" font-weight="600">3. QR de la zone + GPS</text>
+    <text x="754" y="772" font-size="14" font-family="Geist Mono">POST …/presence</text>
+    <text x="754" y="798" font-size="14">code de 30 s, rayon + 50 m → crédit</text>
+  </g>
+  <g stroke="#111214" stroke-width="1.6" marker-end="url(#ar)">
+    <line x1="344" y1="765" x2="402" y2="765"/>
+    <line x1="674" y1="765" x2="732" y2="765"/>
+  </g>
+  <text x="703" y="752" font-size="12" text-anchor="middle">≤ 60 min</text>
+  <g font-size="15" fill="#333">
+    <text x="74" y="862">Garde-fous : 1 passage crédité par zone et par jour · 3 par jour au plus · un passage ouvert expire après 3 h.</text>
+    <text x="74" y="890">Aucun billet d'événement n'est lu : la récompense porte sur la présence dans la zone (choix de la municipalité).</text>
+    <text x="74" y="918">Badges et écran QR simulés pour le POC ; bons d'achat valables 30 jours, encaissés une seule fois.</text>
+  </g>
+
+  <!-- bottom right: points -->
+  <rect x="1080" y="640" width="475" height="320" rx="10" fill="#111214"/>
+  <text x="1106" y="680" font-size="20" font-weight="600" fill="#fff">Les points</text>
+  <text x="1106" y="716" font-size="15" fill="#c9ccd1">Indice d'affluence de la zone :</text>
+  <text x="1106" y="742" font-size="15" fill="#fff" font-family="Geist Mono">(arrivées vélo 60 min + 2)</text>
+  <text x="1106" y="764" font-size="15" fill="#fff" font-family="Geist Mono">/ (même créneau, 4 sem. + 2)</text>
+  <text x="1106" y="800" font-size="15" fill="#c9ccd1">Palier ×1 · ×2 dès 1,2 · ×3 dès 1,8</text>
+  <text x="1106" y="826" font-size="15" fill="#c9ccd1">Départ de l'autre rive : +1</text>
+  <text x="1106" y="872" font-size="22" fill="#ff4f00" font-weight="600" font-family="Geist Mono">base × (palier + bonus)</text>
+  <text x="1106" y="906" font-size="16" fill="#fff" font-family="Geist Mono">100 × (2 + 1) = 300 points</text>
+  <text x="1106" y="938" font-size="13" fill="#a4a8ae">Affluence inconnue = ×1 : jamais de multiplicateur inventé.</text>
+</svg>
+</body>
+</html>

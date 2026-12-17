@@ -41,3 +41,8 @@ keystore.properties
 
 # Références graphiques locales du mobile
 /dev/mobile/ref/
+
+# API state (saved database address, D32)
+/dev/back/state/
+# Pipeline checkouts and venv made by app.bootstrap
+/.pipelines/

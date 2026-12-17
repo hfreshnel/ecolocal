@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riveo · base de données</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--forest:#12372A;--vegetal:#4CAF7A;--citron:#DBF36A;--coral:#FF7A6B;--ivory:#FAF8F2;--muted:#5A6C64;--mint:#E9F3EC;--line:#E2E9DF;--page:#E7ECE3;--danger:#B3261E;--mono:"JetBrains Mono",ui-monospace,monospace;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:400 15px/1.5 Inter,system-ui,sans-serif;color:var(--forest);background:var(--page);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--vegetal);outline-offset:2px}
+button,input{font:inherit;color:inherit}
+main{max-width:720px;margin:0 auto;padding:40px 20px 64px;display:grid;gap:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.08em}
+header a{color:var(--forest);font-size:14px}
+h1{font-size:28px;line-height:1.1;margin:0}
+.lead{color:var(--muted);margin:6px 0 0;max-width:60ch}
+.card{background:var(--ivory);border:1px solid var(--line);border-radius:22px;padding:22px;display:grid;gap:14px}
+.card h2{font-size:17px;margin:0}
+label{display:grid;gap:6px;font-weight:500;font-size:14px}
+.field{display:flex;gap:8px}
+.field input{flex:1;min-width:0}
+input{height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+input.mono{font-family:var(--mono);font-size:14px}
+button{height:46px;padding:0 18px;border-radius:999px;border:1px solid var(--forest);background:var(--forest);color:var(--ivory);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--forest)}
+button.small{height:46px;padding:0 14px;border-color:var(--line);background:#fff;color:var(--forest);font-weight:500}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.state{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+.state dt{color:var(--muted)}
+.state dd{margin:0;font-family:var(--mono);font-size:13.5px;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.ok{background:var(--citron)}
+.ko{background:#FFE1DC;color:var(--danger)}
+.wait{background:var(--mint)}
+.msg{margin:0;padding:12px 14px;border-radius:12px;background:var(--mint)}
+.msg.err{background:#FFE1DC;color:var(--danger)}
+.hint{color:var(--muted);font-size:14px;margin:0}
+code{font-family:var(--mono);font-size:13px;background:var(--mint);padding:1px 5px;border-radius:6px;overflow-wrap:anywhere}
+ol{margin:0;padding-left:20px;display:grid;gap:6px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="brand">RIVEO</span>
+    <a href="/console/">Console de test</a>
+  </header>
+
+  <div>
+    <h1>Base de données de l'API</h1>
+    <p class="lead">Branchez l'API sur n'importe quel PostgreSQL préparé par le script d'installation. L'adresse est testée avant d'être gardée, et s'applique sans redémarrage.</p>
+  </div>
+
+  <section class="card" aria-labelledby="k">
+    <h2 id="k">Clé d'administration</h2>
+    <label for="adminKey"><span>Valeur de <code>RIVEO_ADMIN_KEY</code> sur le serveur</span>
+      <span class="field">
+        <input id="adminKey" type="password" class="mono" autocomplete="off" spellcheck="false">
+        <button class="small" type="button" data-toggle="adminKey" aria-label="Afficher la clé">Afficher</button>
+      </span>
+    </label>
+  </section>
+
+  <section class="card" aria-labelledby="s">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 id="s">Base utilisée maintenant</h2>
+      <span id="badge" class="badge wait">—</span>
+    </div>
+    <dl class="state" id="state"></dl>
+    <div class="row"><button class="ghost" type="button" id="refresh">Vérifier</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="c">
+    <h2 id="c">Brancher une autre base</h2>
+    <label for="dbUrl"><span>Adresse <code>DATABASE_URL</code> du rôle <code>riveo_api</code></span>
+      <span class="field">
+        <input id="dbUrl" type="password" class="mono" autocomplete="off" spellcheck="false" placeholder="postgresql://riveo_api:…@hote:5432/riveo">
+        <button class="small" type="button" data-toggle="dbUrl" aria-label="Afficher l'adresse">Afficher</button>
+      </span>
+    </label>
+    <div class="row">
+      <button type="button" id="save">Tester et brancher</button>
+      <button class="ghost" type="button" id="forget">Revenir à la variable du serveur</button>
+    </div>
+    <p class="msg" id="msg" role="status" hidden></p>
+  </section>
+
+  <section class="card" aria-labelledby="h">
+    <h2 id="h">Préparer une base neuve</h2>
+    <ol>
+      <li>Sur la machine qui héberge PostgreSQL, ou n'importe où avec accès : <code>python -m app.bootstrap --admin-url … --env-out …</code></li>
+      <li>Le script crée la base, les rôles et les schémas, lance les pipelines, remplit Riveo et écrit les adresses dans le fichier choisi.</li>
+      <li>Collez ici la ligne <code>DATABASE_URL</code> de ce fichier.</li>
+    </ol>
+    <p class="hint">Détails : <code>dev/back/README.md</code>, section « Installer une base complète ».</p>
+  </section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { const v = localStorage.getItem("riveo." + k); return v === null ? "" : JSON.parse(v); } catch { return ""; } },
+    set(k, v) { try { localStorage.setItem("riveo." + k, JSON.stringify(v)); } catch {} },
+  };
+  const ORIGIN = { page: "enregistrée depuis cette page", environment: "variable DATABASE_URL du serveur", none: "aucune" };
+
+  $("adminKey").value = store.get("adminKey");
+
+  async function call(method, path, body) {
+    const key = $("adminKey").value.trim();
+    if (!key) throw new Error("Renseignez la clé d'administration.");
+    store.set("adminKey", key);
+    const res = await fetch(path, { method, headers: { "X-Admin-Key": key, "Content-Type": "application/json" },
+                                    body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `Erreur ${res.status}`);
+    return data;
+  }
+
+  function show(s) {
+    const rows = [["Origine", ORIGIN[s.origin] || s.origin], ["Hôte", s.host ? `${s.host}:${s.port}` : "—"],
+                  ["Base", s.database || "—"], ["Rôle", s.user || "—"], ["PostgreSQL", s.server_version || "—"],
+                  ["Zones Riveo", s.zones ?? "—"]];
+    if (s.error) rows.push(["Erreur", s.error]);
+    $("state").replaceChildren(...rows.flatMap(([k, v]) => {
+      const dt = document.createElement("dt"); dt.textContent = k;
+      const dd = document.createElement("dd"); dd.textContent = String(v);
+      return [dt, dd];
+    }));
+    const b = $("badge");
+    if (s.origin === "none") { b.className = "badge ko"; b.textContent = "non configurée"; }
+    else if (!s.reachable) { b.className = "badge ko"; b.textContent = "injoignable"; }
+    else if (!s.riveo_ready) { b.className = "badge ko"; b.textContent = "pas installée"; }
+    else { b.className = "badge ok"; b.textContent = "connectée"; }
+  }
+
+  function message(text, err) { const m = $("msg"); m.hidden = false; m.textContent = text; m.className = err ? "msg err" : "msg"; }
+
+  async function refresh() {
+    try { show(await call("GET", "/admin/database")); }
+    catch (e) { $("badge").className = "badge wait"; $("badge").textContent = "—"; $("state").replaceChildren(); message(e.message, true); }
+  }
+
+  async function busy(btn, fn) {
+    btn.disabled = true;
+    try { await fn(); } catch (e) { message(e.message, true); } finally { btn.disabled = false; }
+  }
+
+  $("refresh").addEventListener("click", (e) => busy(e.currentTarget, refresh));
+  $("save").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    const url = $("dbUrl").value.trim();
+    if (!url) throw new Error("Collez l'adresse DATABASE_URL.");
+    message("Test de la base…");
+    const s = await call("PUT", "/admin/database", { url });
+    show(s); $("dbUrl").value = "";
+    message(`Branchée : ${s.database} sur ${s.host}, ${s.zones} zones.`);
+  }));
+  $("forget").addEventListener("click", (e) => busy(e.currentTarget, async () => {
+    const s = await call("DELETE", "/admin/database"); show(s);
+    message("Adresse oubliée : l'API utilise la variable du serveur.");
+  }));
+  document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
+    const i = $(b.dataset.toggle); const shown = i.type === "text";
+    i.type = shown ? "password" : "text"; b.textContent = shown ? "Afficher" : "Masquer";
+  }));
+  $("adminKey").addEventListener("change", refresh);
+  if ($("adminKey").value) refresh();
+}
+</script>
+</body>
+</html>

@@ -58,6 +58,29 @@ lecture si un pipeline a créé des tables avec un autre rôle.
 
 Taille : jusqu'à 15 Go de données des pipelines. Prévoir au moins 40 Go de disque là où tourne la base.
 
+### Installer une base complète en une commande (D32)
+
+```bash
+python -m app.bootstrap --admin-url postgresql://postgres:<mdp>@<hote>:5432/postgres \
+       --env-out /chemin/hors/depot/riveo.env [--oa-key <clé OpenAgenda>] [--with-simulation]
+```
+
+| Étape | Ce qu'elle fait | Code lancé |
+|---|---|---|
+| `setup` | base, quatre rôles, schémas, tables vides des pipelines, migrations Riveo | `app.setup_db` |
+| `velo` | stations et relevé Lovélo, stationnements vélo, événements OpenAgenda (avec `--oa-key`) | `etl.run_velo` (branche `penaclaire`) |
+| `counters` | comptages vélo horaires du portail de la Métropole (fil rouge) | `chargement/load_comptages.py` (branche d'Axel) |
+| `gtfs` | GTFS Astuce : téléchargement, nettoyage, chargement dans `transport` | collecteur, `clean_gtfs`, `load_gtfs` |
+| `realtime` | un cycle temps réel Astuce | `etl.run_astuce_realtime` |
+| `simulation` | fréquentation simulée (plusieurs Go, non lue par l'API), seulement avec `--with-simulation` | `simulation.frequentation` |
+| `riveo` | zones, un badge par station, utilisateurs, commerces, offres et bons de démonstration | `app.seed` (+ `app.sync`) |
+
+Les pipelines tournent depuis leurs branches, sans modification, extraites dans `.pipelines/` (worktrees git,
+ignorés) avec un virtualenv commun ; chacun ne reçoit que son adresse. `--steps a,b` ou `--skip a,b` choisit les
+étapes ; `--real-data DIR` remplace la collecte vélo par les fichiers déjà reçus ; `--keep-going` continue après
+un échec. À la fin, le script affiche l'état de chaque source : collez la ligne `DATABASE_URL` du fichier dans
+la page **`/setup/`** de l'API (clé `RIVEO_ADMIN_KEY`). L'API la teste, la garde et s'en sert sans redémarrage.
+
 ## Lancer
 
 Depuis `dev/back` :
@@ -103,10 +126,10 @@ dans `pipelines/` : les tests cassent tout de suite.
 
 | Élément | Valeur |
 |---|---|
-| Adresse | https://riveo-staging.kete.digital (documentation : `/docs`), **pas encore en ligne** : le premier build a échoué le 17 décembre, faute de réseau sur le serveur (environ 3 Ko/s vers PyPI) |
+| Adresse | https://riveo-staging.kete.digital (documentation : `/docs`, base : `/setup/`) |
 | Hébergement | Coolify, application `riveo-api-staging`, construite depuis ce `Dockerfile` (dossier `dev/back`) |
 | Branche suivie | `JC-backend` |
-| Variables | `DATABASE_URL` (rôle `riveo_api`, projet Neon `ecolocal-staging`), `RIVEO_ADMIN_KEY` |
+| Variables | `DATABASE_URL` (rôle `riveo_api`, base `riveo` du projet Neon `ecolocal-staging`), `RIVEO_ADMIN_KEY` ; l'adresse enregistrée par `/setup/` prime et reste sur le volume `/data` |
 
 Les migrations ne tournent pas au démarrage du conteneur : elles s'appliquent depuis un poste avec
 `python -m app.migrate` (rôle propriétaire), avant le déploiement qui en a besoin.
@@ -119,6 +142,8 @@ app/
   config.py          variables d'environnement
   migrate.py         migrations SQL
   setup_db.py        installation de la base partagée (schémas, rôles, droits)
+  bootstrap.py       une commande : base, pipelines, remplissage (D32)
+  data/dbconfig.py   base utilisée : adresse de la page /setup/, sinon DATABASE_URL
   sync.py            stations Astuce et badges, après chaque chargement des pipelines
   data/sources.py    noms des schémas des pipelines (variables RIVEO_*_SCHEMA)
   data/status.py     état des sources pour la console

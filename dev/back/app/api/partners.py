@@ -1,5 +1,6 @@
 """Merchant and administration routes."""
 import uuid
+from urllib.parse import urlsplit
 from datetime import datetime
 
 import psycopg
@@ -7,9 +8,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.deps import current_merchant, require_admin
-from app.api.schemas import (AUTH, DisplayCodeOut, MerchantCreatedOut, OfferCreatedOut, SourceOut, SyncOut, TagReadingOut,
+from app.api.schemas import (AUTH, DatabaseIn, DatabaseOut, DisplayCodeOut, MerchantCreatedOut, OfferCreatedOut, SourceOut, SyncOut, TagReadingOut,
                              VoucherOut, errors)
-from app.data import catalog, status
+from app.data import catalog, dbconfig, status
 from app.data.db import get_conn
 from app.domain import proofs
 from app.domain.clock import utc_now
@@ -89,3 +90,56 @@ def list_sources(conn: psycopg.Connection = Depends(get_conn)) -> list[dict]:
 def run_sync(conn: psycopg.Connection = Depends(get_conn)) -> dict:
     """Après un chargement des pipelines : copie les stations Astuce et pose un badge sur chaque nouvelle station."""
     return sync(conn)
+
+
+def _safe_error(exc: Exception, url: str) -> str:
+    text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    password = urlsplit(url).password
+    return text.replace(password, "***") if password else text
+
+
+def _database_state(url: str | None, origin: str) -> dict:
+    out = {"origin": origin, "reachable": False, "riveo_ready": False, **dbconfig.describe(url)}
+    if url:
+        try:
+            info = dbconfig.probe(url)
+            out.update(reachable=True, riveo_ready=info["riveo_ready"], zones=info["zones"],
+                       server_version=info["server_version"])
+        except psycopg.Error as exc:
+            out["error"] = _safe_error(exc, url)
+    return out
+
+
+@admin_router.get("/database", response_model=DatabaseOut, responses=errors(AUTH))
+def get_database() -> dict:
+    """Base utilisée par l'API (adresse sans mot de passe) et son état. Ne dépend pas de la base : marche sans elle."""
+    url, origin = dbconfig.current()
+    return _database_state(url, origin)
+
+
+@admin_router.put("/database", response_model=DatabaseOut,
+                  responses=errors(AUTH, (422, "invalid_database_url"), (422, "database_unreachable"),
+                                   (422, "database_not_ready")))
+def set_database(body: DatabaseIn) -> dict:
+    """Branche l'API sur une autre base, sans redémarrage. L'adresse est testée avant d'être gardée (D32)."""
+    url = body.url.strip()
+    if not dbconfig.valid_scheme(url):
+        raise ApiError(422, "invalid_database_url",
+                       "Adresse attendue : postgresql://utilisateur:motdepasse@hote:port/base.")
+    state = _database_state(url, "page")
+    if not state["reachable"]:
+        raise ApiError(422, "database_unreachable", f"La base ne répond pas : {state['error']}")
+    if not state["riveo_ready"]:
+        raise ApiError(422, "database_not_ready",
+                       "La base répond, mais le schéma riveo manque ou ce rôle ne peut pas l'écrire : "
+                       "lancez d'abord le script d'installation (python -m app.bootstrap) et collez son DATABASE_URL.")
+    dbconfig.save(url)
+    return state
+
+
+@admin_router.delete("/database", response_model=DatabaseOut, responses=errors(AUTH))
+def reset_database() -> dict:
+    """Oublie l'adresse enregistrée depuis la page : l'API revient à la variable DATABASE_URL."""
+    dbconfig.forget()
+    url, origin = dbconfig.current()
+    return _database_state(url, origin)

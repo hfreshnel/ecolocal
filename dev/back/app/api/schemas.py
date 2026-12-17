@@ -222,3 +222,22 @@ class MerchantCreatedOut(BaseModel):
 
 class OfferCreatedOut(BaseModel):
     offer_id: uuid.UUID
+
+
+class DatabaseIn(BaseModel):
+    url: str = Field(description="Adresse PostgreSQL du rôle riveo_api (DATABASE_URL écrite par le script d'installation).",
+                     examples=["postgresql://riveo_api:motdepasse@hote:5432/riveo"])
+
+
+class DatabaseOut(BaseModel):
+    origin: Literal["page", "environment", "none"] = Field(
+        description="page : adresse enregistrée depuis /setup/ ; environment : variable DATABASE_URL ; none : aucune.")
+    host: str | None = None
+    port: int | None = None
+    database: str | None = None
+    user: str | None = None
+    reachable: bool = Field(False, description="La base répond avec cette adresse.")
+    riveo_ready: bool = Field(False, description="Le schéma riveo existe et ce rôle peut le lire et l'écrire.")
+    zones: int | None = None
+    server_version: str | None = None
+    error: str | None = Field(None, description="Pourquoi la base ne répond pas (sans le mot de passe).")

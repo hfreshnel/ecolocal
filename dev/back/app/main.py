@@ -2,7 +2,7 @@ from pathlib import Path
 
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.catalog import router as catalog_router
@@ -70,3 +70,10 @@ app.include_router(admin_router)
 CONSOLE_DIR = Path(__file__).resolve().parent.parent / "console"
 
 app.mount("/console", StaticFiles(directory=CONSOLE_DIR, html=True), name="console")
+
+
+@app.get("/setup", include_in_schema=False)
+@app.get("/setup/", include_in_schema=False)
+def setup_page() -> RedirectResponse:
+    """Page to plug the API into a database (D32); its calls need the admin key."""
+    return RedirectResponse("/console/setup.html")

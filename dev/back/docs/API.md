@@ -29,6 +29,9 @@ Toute erreur métier a la forme `{"error": "<code stable>", "message": "<texte e
 | POST | `/admin/merchants`, `/admin/offers` | `X-Admin-Key` | Ajout de commerces et d'offres |
 | GET | `/admin/sources` | `X-Admin-Key` | Ce que chaque pipeline a chargé : schéma, volumes, dernière donnée (D31) |
 | POST | `/admin/sync` | `X-Admin-Key` | Copie les stations Astuce du schéma `transport` et pose un badge sur chaque nouvelle station |
+| GET | `/admin/database` | `X-Admin-Key` | Base utilisée (hôte, base, rôle, sans mot de passe), origine (page ou variable) et état (D32) |
+| PUT | `/admin/database` | `X-Admin-Key` | `{url}` : teste puis branche l'API sur cette base, sans redémarrage ; 422 si injoignable ou non installée |
+| DELETE | `/admin/database` | `X-Admin-Key` | Oublie l'adresse de la page : retour à la variable `DATABASE_URL` |
 
 Jeton : en-tête `Authorization: Bearer <token>`.
 

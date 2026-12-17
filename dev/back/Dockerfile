@@ -11,8 +11,12 @@ RUN pip install --timeout 120 --retries 10 --no-deps --only-binary :all: -r requ
 COPY app ./app
 COPY migrations ./migrations
 COPY console ./console
+COPY pipelines ./pipelines
 
-RUN useradd --create-home --uid 10001 riveo
+# The database address saved from /setup/ lives on a persistent volume mounted at /data (D32).
+ENV RIVEO_STATE_DIR=/data
+RUN useradd --create-home --uid 10001 riveo && mkdir -p /data && chown riveo:riveo /data
+VOLUME /data
 USER riveo
 
 EXPOSE 8000

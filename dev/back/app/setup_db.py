@@ -58,6 +58,9 @@ def setup(admin_url: str, database: str = "riveo", prefix: str = "", drop: bool 
             verb = "ALTER" if exists else "CREATE"
             conn.execute(sql.SQL(verb + " ROLE {} LOGIN PASSWORD {}").format(
                 sql.Identifier(name), sql.Literal(passwords[r])))
+            # PostgreSQL 16+ (Neon): ALTER DEFAULT PRIVILEGES FOR ROLE x needs membership in x.
+            if not conn.execute("SELECT pg_has_role(current_user, %s, 'SET')", (name,)).fetchone()[0]:
+                conn.execute(sql.SQL("GRANT {} TO CURRENT_USER").format(sql.Identifier(name)))
     db_admin = with_credentials(admin_url, urlsplit(admin_url).username, urlsplit(admin_url).password or "", database)
     me, velo, owner, api = (names[r] for r in ROLES)
     with psycopg.connect(db_admin, autocommit=True) as conn:
@@ -90,9 +93,15 @@ def setup(admin_url: str, database: str = "riveo", prefix: str = "", drop: bool 
         "DATABASE_URL": with_credentials(admin_url, api, passwords["riveo_api"], database),
     }
     if pipeline_schemas:
-        run_sql_file(urls["VELO_URI"], PIPELINES / "velo_01_schema.sql")
-        run_sql_file(urls["VELO_URI"], PIPELINES / "velo_02_vues.sql")
-        run_sql_file(urls["METROPOLE_URI"], PIPELINES / "metropole_schema.sql")
+        # Replayable: a pipeline's tables are created only once (its dump has no IF NOT EXISTS).
+        with psycopg.connect(db_admin) as conn:
+            has_velo, has_metropole = conn.execute(
+                "SELECT to_regclass('velo.lovelo_stations') IS NOT NULL, to_regclass('public.venues') IS NOT NULL").fetchone()
+        if not has_velo:
+            run_sql_file(urls["VELO_URI"], PIPELINES / "velo_01_schema.sql")
+            run_sql_file(urls["VELO_URI"], PIPELINES / "velo_02_vues.sql")
+        if not has_metropole:
+            run_sql_file(urls["METROPOLE_URI"], PIPELINES / "metropole_schema.sql")
     migrate(urls["OWNER_URI"], verbose=False)
     grant_existing(db_admin, names)
     return urls
