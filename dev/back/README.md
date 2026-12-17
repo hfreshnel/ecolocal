@@ -71,6 +71,18 @@ python -m pytest -q
 
 Les tests tournent sur une vraie base PostgreSQL (branche `tests`), avec une horloge figée.
 
+## Déployer (staging)
+
+| Élément | Valeur |
+|---|---|
+| Adresse | https://riveo-staging.kete.digital (documentation : `/docs`) |
+| Hébergement | Coolify, application `riveo-api-staging`, construite depuis ce `Dockerfile` (dossier `dev/back`) |
+| Branche suivie | `JC-backend` |
+| Variables | `DATABASE_URL` (rôle `riveo_api`, projet Neon `ecolocal-staging`), `RIVEO_ADMIN_KEY` |
+
+Les migrations ne tournent pas au démarrage du conteneur : elles s'appliquent depuis un poste avec
+`python -m app.migrate` (rôle propriétaire), avant le déploiement qui en a besoin.
+
 ## Organisation du code
 
 ```text

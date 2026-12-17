@@ -7,6 +7,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.deps import current_merchant, require_admin
+from app.api.schemas import (AUTH, DisplayCodeOut, MerchantCreatedOut, OfferCreatedOut, TagReadingOut, VoucherOut,
+                             errors)
 from app.data import catalog
 from app.data.db import get_conn
 from app.domain import proofs
@@ -19,14 +21,15 @@ merchant_router = APIRouter(prefix="/merchant", tags=["commerces"])
 admin_router = APIRouter(prefix="/admin", tags=["administration"], dependencies=[Depends(require_admin)])
 
 
-@merchant_router.post("/vouchers/{code}/redeem")
+@merchant_router.post("/vouchers/{code}/redeem", response_model=VoucherOut,
+                      responses=errors(AUTH, (404, "voucher_not_found"), (409, "voucher_already_redeemed"), (409, "voucher_expired")))
 def redeem(code: str, merchant: dict = Depends(current_merchant), conn: psycopg.Connection = Depends(get_conn),
            now: datetime = Depends(utc_now)) -> dict:
     """Encaisse un bon présenté en caisse : une seule fois, seulement chez le commerce de l'offre."""
     return wallet.redeem_voucher(conn, merchant["merchant_id"], code, now)
 
 
-@admin_router.get("/zones/{zone_id}/display-code")
+@admin_router.get("/zones/{zone_id}/display-code", response_model=DisplayCodeOut, responses=errors(AUTH, (404, "zone_not_found")))
 def display_code(zone_id: str, conn: psycopg.Connection = Depends(get_conn), now: datetime = Depends(utc_now)) -> dict:
     """Ce qu'affiche l'écran de la zone en ce moment (simulation de l'écran, D7)."""
     zone = catalog.get_zone(conn, zone_id, with_secret=True)
@@ -37,7 +40,7 @@ def display_code(zone_id: str, conn: psycopg.Connection = Depends(get_conn), now
             "valid_until": datetime.fromtimestamp((window + 1) * RULES.qr_window_seconds, now.tzinfo)}
 
 
-@admin_router.post("/tags/{tag_id}/tap")
+@admin_router.post("/tags/{tag_id}/tap", response_model=TagReadingOut, responses=errors(AUTH, (404, "tag_not_found")))
 def simulate_tap(tag_id: str, conn: psycopg.Connection = Depends(get_conn)) -> dict:
     """Simule la lecture d'un badge physique (D7) : renvoie ce que le téléphone lirait sur le tag."""
     tag = conn.execute("SELECT * FROM nfc_tags WHERE tag_id = %s", (tag_id.upper(),)).fetchone()
@@ -56,7 +59,7 @@ class MerchantIn(BaseModel):
     lon: float | None = None
 
 
-@admin_router.post("/merchants", status_code=201)
+@admin_router.post("/merchants", status_code=201, response_model=MerchantCreatedOut, responses=errors(AUTH))
 def create_merchant(body: MerchantIn, conn: psycopg.Connection = Depends(get_conn)) -> dict:
     """Ajoute un commerce partenaire ; sa clé d'encaissement n'est montrée qu'une fois."""
     merchant_id, key = wallet.create_merchant(conn, body.name, body.category, body.address, body.lat, body.lon)
@@ -70,6 +73,6 @@ class OfferIn(BaseModel):
     points_cost: int = Field(gt=0)
 
 
-@admin_router.post("/offers", status_code=201)
+@admin_router.post("/offers", status_code=201, response_model=OfferCreatedOut, responses=errors(AUTH, (404, "merchant_not_found")))
 def create_offer(body: OfferIn, conn: psycopg.Connection = Depends(get_conn)) -> dict:
     return {"offer_id": str(wallet.create_offer(conn, body.merchant_id, body.title, body.value_cents, body.points_cost))}

@@ -5,6 +5,7 @@ from typing import Literal
 import psycopg
 from fastapi import APIRouter, Depends, Query
 
+from app.api.schemas import EventOut, StopOut, ZoneDetailOut, ZoneOut, errors
 from app.data import catalog
 from app.data.affluence import zone_affluence
 from app.data.db import get_conn
@@ -34,7 +35,7 @@ def _zone(z: dict, affluence, events_today: int) -> dict:
             "events_today": events_today}
 
 
-@router.get("/zones")
+@router.get("/zones", response_model=list[ZoneOut])
 def list_zones(conn: psycopg.Connection = Depends(get_conn), now: datetime = Depends(utc_now)) -> list[dict]:
     """Zones de la carte, avec l'affluence du moment et le multiplicateur qu'on obtiendrait en ouvrant un passage
     (hors bonus « autre rive »)."""
@@ -44,7 +45,7 @@ def list_zones(conn: psycopg.Connection = Depends(get_conn), now: datetime = Dep
     return [_zone(z, affluence[z["zone_id"]], counts.get(z["zone_id"], 0)) for z in catalog.list_zones(conn)]
 
 
-@router.get("/zones/{zone_id}")
+@router.get("/zones/{zone_id}", response_model=ZoneDetailOut, responses=errors((404, "zone_not_found")))
 def get_zone(zone_id: str, conn: psycopg.Connection = Depends(get_conn), now: datetime = Depends(utc_now)) -> dict:
     """Fiche d'une zone : affluence, événements d'aujourd'hui et de demain, arrêts proches."""
     zone = catalog.get_zone(conn, zone_id)
@@ -59,7 +60,7 @@ def get_zone(zone_id: str, conn: psycopg.Connection = Depends(get_conn), now: da
             "events": events, "stops": stops}
 
 
-@router.get("/events")
+@router.get("/events", response_model=list[EventOut], responses=errors((422, "invalid_period")))
 def list_events(
     start: datetime | None = Query(default=None, alias="from", description="Début (ISO 8601). Par défaut : maintenant."),
     end: datetime | None = Query(default=None, alias="to", description="Fin. Par défaut : début + 48 h."),
@@ -76,7 +77,7 @@ def list_events(
     return [_event(o) for o in catalog.list_occurrences(conn, start, end, zone_id, limit)]
 
 
-@router.get("/stops")
+@router.get("/stops", response_model=list[StopOut], responses=errors((422, "invalid_position")))
 def list_stops(
     kind: Literal["bus", "metro", "lovelo"] | None = None,
     lat: float | None = Query(default=None, ge=-90, le=90),
