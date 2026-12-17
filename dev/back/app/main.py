@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import psycopg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.catalog import router as catalog_router
 from app.api.health import router as health_router
@@ -61,3 +64,9 @@ app.include_router(catalog_router)
 app.include_router(me_router)
 app.include_router(merchant_router)
 app.include_router(admin_router)
+
+
+# Test console (dev/back/console): the mobile screens wired to this API, plus simulators. Static files only.
+CONSOLE_DIR = Path(__file__).resolve().parent.parent / "console"
+
+app.mount("/console", StaticFiles(directory=CONSOLE_DIR, html=True), name="console")

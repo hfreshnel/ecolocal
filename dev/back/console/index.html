@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riveo · console de test de l'API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<main class="stage">
+
+  <!-- Phone: the Android app, wired to the real API -->
+  <section class="phone" aria-label="Application Riveo">
+    <div class="screen" id="screen">
+
+      <header class="app-head" id="appHead">
+        <div class="brand"><span class="brand-word">RIVEO</span><span class="brand-line"></span></div>
+        <button class="balance-pill" id="balancePill" type="button"><i data-lucide="sparkles"></i><span id="balanceText">— pts</span></button>
+      </header>
+
+      <!-- Explorer -->
+      <div class="view" id="view-explore">
+        <div class="explore-head">
+          <div><h1 class="h-explore">On sort, on bouge ?</h1><p class="muted small">Rouen, les deux rives et vous.</p></div>
+        </div>
+        <div class="chips" id="chips" role="tablist" aria-label="Filtrer la carte">
+          <button class="chip is-on" data-filter="all" type="button">Tout</button>
+          <button class="chip" data-filter="events" type="button">Événements</button>
+          <button class="chip" data-filter="bus" type="button">Bus</button>
+          <button class="chip" data-filter="metro" type="button">Métro</button>
+          <button class="chip" data-filter="lovelo" type="button">Lovélo</button>
+        </div>
+        <div class="map-wrap">
+          <div id="map" aria-label="Carte de Rouen"></div>
+          <div class="map-flag"><span class="dot"></span><span id="mapFlag">Données staging</span></div>
+          <div class="map-legend"><span class="lg t1">×1</span><span class="lg t2">×2</span><span class="lg t3">×3</span><span class="lg tu">?</span></div>
+        </div>
+        <div class="list-head"><strong>À découvrir autour de vous</strong><span class="muted small" id="zoneCount"></span></div>
+        <div class="zone-strip" id="zoneStrip"></div>
+      </div>
+
+      <!-- Mes passages -->
+      <div class="view" id="view-passages" hidden>
+        <div class="page-title"><h1>Mes passages</h1><p class="muted small">Vos découvertes, une rive après l'autre.</p></div>
+        <div id="passageList" class="stack"></div>
+      </div>
+
+      <!-- Mes points -->
+      <div class="view" id="view-wallet" hidden>
+        <div class="page-title"><h1>Mes points</h1><p class="muted small">Chaque déplacement fait la différence.</p></div>
+        <div id="walletBody" class="stack-lg"></div>
+      </div>
+
+      <!-- Mon passage (full screen, no tab bar) -->
+      <div class="view" id="view-passage" hidden></div>
+
+      <!-- Zone sheet -->
+      <div class="sheet-scrim" id="sheetScrim" hidden></div>
+      <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="Zone"></div>
+
+      <nav class="tabbar" id="tabbar" aria-label="Navigation">
+        <button class="tab is-on" data-tab="explore" type="button"><span class="tab-ic"><i data-lucide="map"></i></span>Explorer</button>
+        <button class="tab" data-tab="passages" type="button"><span class="tab-ic"><i data-lucide="circle-check"></i></span>Mes passages</button>
+        <button class="tab" data-tab="wallet" type="button"><span class="tab-ic"><i data-lucide="sparkles"></i></span>Mes points</button>
+      </nav>
+
+      <div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden></div>
+    </div>
+  </section>
+
+  <!-- Backstage: what the phone cannot do alone -->
+  <aside class="backstage" aria-label="Coulisses">
+    <div class="bs-head">
+      <h2>Coulisses</h2>
+      <p class="muted small">Ce que le téléphone ne fait pas seul : compte, position, badge, écran de zone, caisse. Chaque appel à l'API est journalisé en bas.</p>
+    </div>
+
+    <section class="bs-sec" aria-labelledby="sec-account">
+      <h3 id="sec-account"><i data-lucide="user-round"></i>Compte et accès</h3>
+      <div class="kv"><span>Utilisateur</span><code id="userId">aucun</code></div>
+      <div class="row">
+        <button class="btn" id="newUser" type="button">Nouvel utilisateur</button>
+        <button class="btn ghost" id="forgetUser" type="button">Oublier ce compte</button>
+      </div>
+      <label class="field"><span>Clé d'administration <em>(X-Admin-Key : badge et écran simulés)</em></span>
+        <span class="pw"><input id="adminKey" type="password" autocomplete="off" spellcheck="false" placeholder="RIVEO_ADMIN_KEY">
+        <button class="icon-btn" type="button" data-toggle="adminKey" aria-label="Afficher la clé"><i data-lucide="eye"></i></button></span>
+      </label>
+      <label class="field"><span>Adresse de l'API <em>(vide : ce serveur)</em></span>
+        <input id="apiBase" type="url" spellcheck="false" placeholder="http://localhost:8000">
+      </label>
+      <div class="kv"><span>Base</span><code id="dbState">—</code></div>
+    </section>
+
+    <section class="bs-sec" aria-labelledby="sec-gps">
+      <h3 id="sec-gps"><i data-lucide="locate-fixed"></i>Position GPS du téléphone</h3>
+      <div class="seg" id="gpsMode" role="radiogroup" aria-label="Position">
+        <label><input type="radio" name="gps" value="center" checked><span>Centre de la zone</span></label>
+        <label><input type="radio" name="gps" value="edge"><span>Au bord (+40 m)</span></label>
+        <label><input type="radio" name="gps" value="out"><span>Hors zone (+500 m)</span></label>
+        <label><input type="radio" name="gps" value="pick"><span>Clic sur la carte</span></label>
+      </div>
+      <p class="small" id="gpsText">Ouvrez une zone pour situer le téléphone.</p>
+    </section>
+
+    <section class="bs-sec" aria-labelledby="sec-nfc">
+      <h3 id="sec-nfc"><i data-lucide="nfc"></i>Badge NFC (lecture simulée)</h3>
+      <p class="small muted">« Lire le badge » dans le téléphone demande au serveur ce que le badge physique afficherait (compteur + signature AES-CMAC), puis l'envoie comme preuve de transport.</p>
+      <div class="reading" id="reading"><span class="muted small">Aucune lecture.</span></div>
+      <div class="row">
+        <button class="btn ghost" id="replayTag" type="button" disabled>Rejouer cette lecture</button>
+        <button class="btn ghost" id="forgeTag" type="button" disabled>Envoyer une signature fausse</button>
+      </div>
+    </section>
+
+    <section class="bs-sec" aria-labelledby="sec-qr">
+      <h3 id="sec-qr"><i data-lucide="qr-code"></i>Écran de la zone (QR tournant)</h3>
+      <div class="qr-screen" id="qrScreen"><span class="muted small">Ouvrez une zone pour afficher son écran.</span></div>
+      <label class="field"><span>QR envoyé par « Scanner le QR code »</span>
+        <select id="qrMode">
+          <option value="zone">Celui de l'écran de la zone</option>
+          <option value="other">Celui d'une autre zone</option>
+          <option value="fake">Un code inventé</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="bs-sec" aria-labelledby="sec-till">
+      <h3 id="sec-till"><i data-lucide="store"></i>Caisse du commerce</h3>
+      <p class="small muted">Un bon ne s'encaisse que chez le commerce de son offre, avec la clé de ce commerce. Créez un commerce de test (clé d'administration) pour avoir sa clé et une offre à 100 points.</p>
+      <button class="btn ghost" id="newMerchant" type="button">Créer un commerce de test et son offre</button>
+      <label class="field"><span>Commerce</span><select id="tillMerchant"></select></label>
+      <label class="field"><span>Ou coller une clé de commerce</span>
+        <span class="pw"><input id="tillKey" type="password" autocomplete="off" spellcheck="false" placeholder="X-Merchant-Key">
+        <button class="icon-btn" type="button" data-toggle="tillKey" aria-label="Afficher la clé"><i data-lucide="eye"></i></button></span>
+      </label>
+      <label class="field"><span>Code du bon</span><input id="tillCode" spellcheck="false" autocomplete="off" placeholder="10 caractères"></label>
+      <button class="btn" id="redeem" type="button">Encaisser le bon</button>
+      <p class="small" id="tillResult"></p>
+    </section>
+
+    <section class="bs-sec log-sec" aria-labelledby="sec-log">
+      <div class="log-head"><h3 id="sec-log"><i data-lucide="activity"></i>Journal des appels</h3>
+        <span class="row"><a class="small" href="../docs" target="_blank" rel="noopener">Documentation /docs</a>
+        <button class="btn ghost sm" id="clearLog" type="button">Vider</button></span></div>
+      <ol class="log" id="log"></ol>
+    </section>
+  </aside>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="console.js"></script>
+</body>
+</html>

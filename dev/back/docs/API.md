@@ -12,7 +12,7 @@ Toute erreur métier a la forme `{"error": "<code stable>", "message": "<texte e
 | GET | `/zones` | public | Zones avec affluence, multiplicateur et points en aperçu, événements du jour |
 | GET | `/zones/{zone_id}` | public | Fiche : + événements d'aujourd'hui et demain, arrêts proches avec vélos et places |
 | GET | `/events?from=&to=&zone_id=&limit=` | public | Occurrences d'une période (par défaut : maintenant + 48 h), annulées exclues |
-| GET | `/stops?kind=&lat=&lon=&radius_m=&limit=` | public | Arrêts bus, métro, stations Lovélo ; tri par distance si position donnée |
+| GET | `/stops?kind=&lat=&lon=&radius_m=&limit=` | public | Arrêts bus, métro, stations Lovélo ; tri par distance si position donnée ; `tag_id` (badge posé) et `bank` (rive) |
 | POST | `/users` | public | Crée une identité anonyme ; renvoie `token` une seule fois |
 | GET | `/me` | jeton | Identifiant et solde |
 | GET | `/me/points` | jeton | Solde et historique (crédits et débits) |

@@ -10,6 +10,7 @@ RUN pip install --timeout 120 --retries 10 --no-deps --only-binary :all: -r requ
 
 COPY app ./app
 COPY migrations ./migrations
+COPY console ./console
 
 RUN useradd --create-home --uid 10001 riveo
 USER riveo

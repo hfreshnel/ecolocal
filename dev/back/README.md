@@ -57,6 +57,10 @@ python -m uvicorn app.main:app --port 8000
 ```
 
 Documentation interactive : http://localhost:8000/docs
+Console de test : http://localhost:8000/console/ (dossier `console/`, HTML, CSS et JS sans build). Elle reprend
+les écrans du mobile (Explorer, fiche de zone, Mon passage, Mes passages, Mes points) branchés sur l'API, et ajoute
+des coulisses : compte, position GPS simulée, lecture de badge, écran QR de la zone, caisse d'un commerce, journal
+de chaque appel. Le badge et l'écran demandent la clé d'administration (`RIVEO_ADMIN_KEY`, à coller dans la console).
 
 Le générateur produit 4 semaines de relevés Lovélo et 12 h « à venir » qui servent de flux en direct simulé :
 l'affluence reste calculable pendant 12 h, puis il faut relancer `python -m app.seed --reset`.

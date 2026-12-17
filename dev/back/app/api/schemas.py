@@ -90,6 +90,8 @@ class StopOut(BaseModel):
     docks_available: int | None = Field(description="Lovélo : places libres au dernier relevé.")
     reported_at: datetime | None = Field(description="Lovélo : heure du dernier relevé (jamais dans le futur).")
     has_tag: bool = Field(description="Un badge NFC Riveo est posé à cet arrêt.")
+    tag_id: str | None = Field(description="Identifiant imprimé du badge NFC posé à cet arrêt (public ; la clé reste secrète).")
+    bank: Literal["left", "right"] = Field(description="Rive de l'arrêt : partir de l'autre rive que la zone donne +1.")
     distance_m: float | None = Field(description="Distance au point demandé, si une position est donnée.")
 
 

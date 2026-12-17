@@ -3,6 +3,8 @@ from datetime import datetime
 
 import psycopg
 
+from app.domain.geo import bank_of
+
 NEARBY_EXTRA_M = 300  # stops this far beyond a zone's radius are still "nearby"
 
 ZONE_COLUMNS = "zone_id, name, description, bank, lat, lon, radius_m, base_points"
@@ -52,13 +54,13 @@ SELECT * FROM (
     SELECT t.stop_id, t.kind, t.name, t.lat, t.lon, t.lines,
            NULL::int AS capacity, NULL::int AS bikes_available, NULL::int AS docks_available,
            NULL::timestamptz AS reported_at,
-           EXISTS (SELECT 1 FROM nfc_tags g WHERE g.stop_kind = 'transit' AND g.stop_id = t.stop_id AND g.active) AS has_tag
+           (SELECT MIN(g.tag_id) FROM nfc_tags g WHERE g.stop_kind = 'transit' AND g.stop_id = t.stop_id AND g.active) AS tag_id
     FROM transit_stops t
     WHERE %(kind)s::text IS NULL OR t.kind = %(kind)s
     UNION ALL
     SELECT s.station_id, 'lovelo', s.name, s.lat, s.lon, '{}'::text[],
            s.capacity, st.bikes_available, st.docks_available, st.reported_at,
-           EXISTS (SELECT 1 FROM nfc_tags g WHERE g.stop_kind = 'lovelo' AND g.stop_id = s.station_id AND g.active)
+           (SELECT MIN(g.tag_id) FROM nfc_tags g WHERE g.stop_kind = 'lovelo' AND g.stop_id = s.station_id AND g.active)
     FROM lovelo_stations s
     LEFT JOIN LATERAL (
         SELECT bikes_available, docks_available, reported_at FROM lovelo_status
@@ -76,7 +78,11 @@ def list_stops(conn: psycopg.Connection, at: datetime, kind: str | None, lat: fl
     else:
         sql = f"""SELECT * FROM (SELECT *, distance_m(%(lat)s, %(lon)s, lat, lon) AS distance_m FROM ({STOPS_SQL}) s) d
                   WHERE distance_m <= %(radius)s ORDER BY distance_m LIMIT %(limit)s"""
-    return conn.execute(sql, {"at": at, "kind": kind, "lat": lat, "lon": lon, "radius": radius_m, "limit": limit}).fetchall()
+    rows = conn.execute(sql, {"at": at, "kind": kind, "lat": lat, "lon": lon, "radius": radius_m, "limit": limit}).fetchall()
+    for r in rows:
+        r["has_tag"] = r["tag_id"] is not None
+        r["bank"] = bank_of(r["lat"], r["lon"])
+    return rows
 
 
 def get_stop_location(conn: psycopg.Connection, stop_kind: str, stop_id: str) -> dict | None:
