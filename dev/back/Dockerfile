@@ -4,9 +4,9 @@ FROM public.ecr.aws/docker/library/python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /srv
-COPY requirements.txt .
-# The server network drops connections to PyPI: wait longer and retry.
-RUN pip install --timeout 120 --retries 10 -r requirements.txt
+COPY requirements.lock .
+# The server network to PyPI is slow and drops: every version is pinned, no resolution, wheels only.
+RUN pip install --timeout 120 --retries 10 --no-deps --only-binary :all: -r requirements.lock
 
 COPY app ./app
 COPY migrations ./migrations
