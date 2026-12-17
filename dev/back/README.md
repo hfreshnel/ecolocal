@@ -75,7 +75,7 @@ Les tests tournent sur une vraie base PostgreSQL (branche `tests`), avec une hor
 
 | Élément | Valeur |
 |---|---|
-| Adresse | https://riveo-staging.kete.digital (documentation : `/docs`) |
+| Adresse | https://riveo-staging.kete.digital (documentation : `/docs`), **pas encore en ligne** : le premier build a échoué le 17 décembre, faute de réseau sur le serveur (environ 3 Ko/s vers PyPI) |
 | Hébergement | Coolify, application `riveo-api-staging`, construite depuis ce `Dockerfile` (dossier `dev/back`) |
 | Branche suivie | `JC-backend` |
 | Variables | `DATABASE_URL` (rôle `riveo_api`, projet Neon `ecolocal-staging`), `RIVEO_ADMIN_KEY` |
