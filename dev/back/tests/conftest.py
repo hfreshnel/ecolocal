@@ -107,7 +107,7 @@ def _fixtures(conn: psycopg.Connection) -> None:
     events = [  # uid, title, lat, lon, status, begin
         (1, "Concert sur les quais", 49.4381, 1.0915, 1, today),
         (2, "Marché du soir", 49.4310, 1.0866, 1, NOW + timedelta(days=1)),
-        (3, "Atelier annulé", 49.4381, 1.0916, 5, today),
+        (3, "Atelier annulé", 49.4381, 1.0916, 6, today),
         (4, "Événement sans lieu", None, None, 1, today),
         (5, "Course à Elbeuf", 49.2900, 1.0100, 1, today),
     ]

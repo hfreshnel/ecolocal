@@ -2,6 +2,7 @@
 
     python -m app.seed --reset                     # wipe then generate (staging)
     python -m app.seed --reset --keys-out FILE     # also write the demo merchant key to FILE (outside the repo)
+    python -m app.seed --reset --real-data DIR     # real Lovélo stations, OpenAgenda events and bike parkings (D29)
 
 Lovélo readings run every 15 min over the last 4 weeks and 12 h ahead: the readings ahead act as a
 simulated live feed, so the affluence stays computable for 12 h after seeding. Re-run to refresh.
@@ -24,6 +25,7 @@ from app.domain import security
 from app.domain.clock import PARIS
 from app.domain.geo import bank_of, distance_m
 from app.domain.rules import RULES
+from app import real_data
 
 # Zones: real places of the Métropole, approximate centres. (id, name, lat, lon, radius, base points, description)
 ZONES = [
@@ -115,7 +117,8 @@ def copy_rows(conn: psycopg.Connection, table: str, columns: list[str], rows) ->
 
 
 def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_n: int = 600,
-             passages_n: int = 3500, events_n: int = 320, keys_out: str | None = None) -> dict:
+             passages_n: int = 3500, events_n: int = 320, keys_out: str | None = None,
+             real_dir: str | None = None) -> dict:
     counts: dict[str, int] = {}
     start = floor_quarter(now) - timedelta(days=28)
     feed_end = floor_quarter(now) + timedelta(hours=12)
@@ -130,16 +133,16 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
                                 ((z["zone_id"], z["name"], z["description"], z["bank"], z["lat"], z["lon"],
                                   z["radius_m"], z["base_points"], secrets.token_bytes(32)) for z in zones))
 
-    # Lovélo stations: 3 to 4 inside each zone (except NO_STATION_ZONES), plus scattered ones.
-    stations = []
-    for z in zones:
+    # Lovélo stations: real ones (D29), or 3 to 4 inside each zone (except NO_STATION_ZONES) plus scattered ones.
+    stations = real_data.load_stations(real_dir) if real_dir else []
+    for z in ([] if real_dir else zones):
         if z["zone_id"] in NO_STATION_ZONES:
             continue
         for i in range(rng.randint(3, 4)):
             lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.7)
             stations.append({"station_id": f"lov-{len(stations) + 1:03d}", "name": f"{z['name']} {chr(65 + i)}",
                              "lat": lat, "lon": lon, "capacity": rng.randint(16, 30)})
-    while len(stations) < 60:
+    while not real_dir and len(stations) < 60:
         lat, lon = around(rng, 49.437, 1.090, 3500)
         if any(distance_m(lat, lon, z["lat"], z["lon"]) <= z["radius_m"] + 100 for z in zones if z["zone_id"] in NO_STATION_ZONES):
             continue
@@ -147,17 +150,26 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
                          "lat": lat, "lon": lon, "capacity": rng.randint(12, 26)})
     counts["lovelo_stations"] = copy_rows(
         conn, "lovelo_stations", ["station_id", "name", "address", "lat", "lon", "capacity", "updated_at"],
-        ((s["station_id"], s["name"], f"Rouen ({bank_of(s['lat'], s['lon'])} bank)", s["lat"], s["lon"], s["capacity"], start)
+        ((s["station_id"], s["name"], s.get("address") or f"Rouen ({bank_of(s['lat'], s['lon'])} bank)", s["lat"], s["lon"], s["capacity"], start)
          for s in stations))
 
     # Events and occurrences: past 4 weeks, next 2 weeks, plus events running now in a few zones.
     events, occurrences = [], []
+    if real_dir:
+        for e in real_data.load_events(real_dir):
+            events.append((e["event_uid"], e["title"], e["keywords"], e["venue_name"], e["address"], e["city"], e["lat"],
+                           e["lon"], e["status"], e["url"], e["updated_at"], now))
+            for b, en in dict(e["occurrences"]).items():
+                occurrences.append((e["event_uid"], b, en, e["lat"], e["lon"]))
+        events_n = 0
     uids = rng.sample(range(10_000_000, 99_999_999), events_n + 20)
     # Events running now, in zones far apart, so that neighbours keep their usual level.
     live_zones = []
     for z in rng.sample([z for z in zones if z["zone_id"] not in NO_STATION_ZONES], len(zones) - 1):
         if len(live_zones) < 3 and all(distance_m(z["lat"], z["lon"], o["lat"], o["lon"]) > 1800 for o in live_zones):
             live_zones.append(z)
+    if real_dir:
+        live_zones = []  # never invent events next to real ones
     for i in range(events_n + len(live_zones)):
         kind, keywords, titles = rng.choice(EVENT_KINDS)
         if i < len(live_zones):
@@ -175,7 +187,7 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
                 lat, lon = around(rng, z["lat"], z["lon"], z["radius_m"] * 0.8)
             else:
                 lat, lon = around(rng, 49.437, 1.090, 6000)
-            status = rng.choices([1, 2, 4, 5, 6], weights=[85, 3, 3, 6, 3])[0]
+            status = rng.choices([1, 2, 4, 5, 6], weights=[85, 3, 3, 3, 6])[0]
             occ = []
             for _ in range(rng.choices([1, 2, 3], weights=[70, 20, 10])[0]):
                 day = now.astimezone(PARIS).date() + timedelta(days=rng.randint(-28, 14))
@@ -200,7 +212,7 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
     # Lovélo readings: random walk, more arrivals before an event nearby, more departures after it.
     near_events: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
     for _, b, e, lat, lon in occurrences:
-        if lat is None:
+        if lat is None or e - b > timedelta(hours=real_data.LONG_OCCURRENCE_H):
             continue
         for s in stations:
             if distance_m(lat, lon, s["lat"], s["lon"]) <= EVENT_REACH_M:
@@ -209,7 +221,8 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
     def readings():
         step = timedelta(minutes=15)
         for s in stations:
-            cap, bikes = s["capacity"], rng.randint(s["capacity"] // 4, s["capacity"] // 2)
+            cap = s["capacity"]
+            bikes = s.get("bikes") if s.get("bikes") is not None else rng.randint(cap // 4, cap // 2)
             windows = near_events.get(s["station_id"], [])
             t = start
             while t <= feed_end:
@@ -240,7 +253,8 @@ def generate(conn: psycopg.Connection, now: datetime, rng: random.Random, users_
 
     counts["bike_parkings"] = copy_rows(conn, "bike_parkings", ["parking_id", "city_insee", "lat", "lon", "capacity",
                                                                 "capacity_cargo", "furniture", "access", "is_free",
-                                                                "is_covered", "is_secured", "updated_on"], parkings())
+                                                                "is_covered", "is_secured", "updated_on"],
+                                        real_data.load_parkings(real_dir) if real_dir else parkings())
     # Links computed by distance, as the pipeline does.
     conn.execute("""INSERT INTO event_lovelo (event_uid, station_id, distance_m)
                     SELECT e.event_uid, s.station_id, distance_m(e.lat, e.lon, s.lat, s.lon)
@@ -398,6 +412,7 @@ def main() -> None:
     parser.add_argument("--users", type=int, default=600)
     parser.add_argument("--passages", type=int, default=3500)
     parser.add_argument("--events", type=int, default=320)
+    parser.add_argument("--real-data", help="dossier des fichiers réels du pipeline (Lovélo GBFS, OpenAgenda, stationnements)")
     parser.add_argument("--keys-out", help="fichier (hors dépôt) où écrire la clé du commerce de démonstration")
     args = parser.parse_args()
     get_settings()
@@ -411,7 +426,8 @@ def main() -> None:
             reset(conn)
         elif conn.execute("SELECT EXISTS (SELECT 1 FROM zones)").fetchone()[0]:
             sys.exit("La base contient déjà des zones : relancez avec --reset.")
-        counts = generate(conn, now, rng, args.users, args.passages, args.events, args.keys_out)
+        counts = generate(conn, now, rng, args.users, args.passages, args.events, args.keys_out,
+                          args.real_data)
         conn.commit()
     for table, n in counts.items():
         print(f"{table:20} {n:>8}")

@@ -53,6 +53,8 @@ Depuis `dev/back` :
 export RIVEO_ENV_FILE=/chemin/vers/ecolocal-staging.env
 python -m app.migrate                 # applique migrations/*.sql (une fois chacune)
 python -m app.seed --reset            # génère les données de test (staging uniquement)
+python -m app.seed --reset --real-data C:/Users/<toi>/Downloads   # vraies stations, événements, parkings (D29)
+python -m app.import_gtfs <GTFS.zip>  # vrais arrêts Astuce, dès réception des fichiers d'Axel (D30)
 python -m uvicorn app.main:app --port 8000
 ```
 
@@ -94,7 +96,9 @@ app/
   main.py            application FastAPI, gestion des erreurs
   config.py          variables d'environnement
   migrate.py         migrations SQL
-  seed.py            générateur de données aléatoires cohérentes
+  seed.py            générateur de données (aléatoires, ou réelles avec --real-data)
+  real_data.py       lecture des fichiers réels du pipeline (Lovélo, OpenAgenda, parkings)
+  import_gtfs.py     import des arrêts Astuce officiels
   api/               routes HTTP (carte, compte et passages, commerces et administration)
   services/          parcours d'un passage, points et bons (transactions)
   domain/            règles pures : preuves, affluence, rives, paliers, réglages

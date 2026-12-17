@@ -21,7 +21,7 @@ LEFT JOIN LATERAL (
     ORDER BY distance_m(zones.lat, zones.lon, e.lat, e.lon)
     LIMIT 1
 ) z ON true
-WHERE COALESCE(e.status, 1) <> 5
+WHERE COALESCE(e.status, 1) <> 6  -- OpenAgenda status 6 = cancelled (D29)
   AND o.end_ts >= %(start)s AND o.begin_ts < %(end)s
 """
 
