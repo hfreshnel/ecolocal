@@ -41,3 +41,8 @@ keystore.properties
 
 # Références graphiques locales du mobile
 /dev/mobile/ref/
+
+# Sauvegardes PostgreSQL et export genere
+backups/
+*.dump
+/metropole_schema.sql
