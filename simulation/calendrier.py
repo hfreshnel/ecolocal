@@ -163,7 +163,7 @@ def script_import(bilan: dict, grille: pd.DataFrame) -> str:
     jours = json.dumps(grille[colonnes].to_dict("records"), default=date.isoformat, separators=(",", ":"))
     bilan["jours_sha256"] = hashlib.sha256(jours.encode()).hexdigest()
     plan = json.dumps({"report": bilan, "days": json.loads(jours)}, separators=(",", ":"))
-    ddl = (RACINE / "sql/fr_05_calendrier_simule.sql").read_text(encoding="utf-8")
+    ddl = (RACINE / "sql/fr_05_calendrier_simule_bus_metro.sql").read_text(encoding="utf-8")
     appel = sql.SQL("SELECT simulation.register_calendar({}::jsonb) AS simulation_id;").format(
         sql.Literal(plan)
     ).as_string()

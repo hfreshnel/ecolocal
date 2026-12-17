@@ -116,7 +116,7 @@ def run(root, version, max_archives):
     if shutil.disk_usage(root).free < 15*1024**3:
         raise ValueError("Moins de 15 Gio libres sur le disque du projet")
     load_dotenv(".env")
-    migration = Path(__file__).resolve().parents[1] / "sql/fr_09_astuce_realtime_aggregates.sql"
+    migration = Path(__file__).resolve().parents[1] / "sql/fr_09_astuce_realtime_aggregates_bus_metro.sql"
     with psycopg.connect(os.environ["PG_DSN"]) as conn:
         with conn.cursor() as cur:
             cur.execute("SET LOCAL statement_timeout = '120s'")

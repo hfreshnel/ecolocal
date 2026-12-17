@@ -20,7 +20,7 @@ from transform.clean_gtfs import REFERENTIELS, empreinte
 
 
 RACINE = Path(__file__).resolve().parents[1]
-MIGRATION = RACINE / "sql" / "fr_04_transport_schema.sql"
+MIGRATION = RACINE / "sql" / "fr_04_transport_schema_bus_metro.sql"
 FICHIERS = (
     "feed_info", "agencies", "routes", "stops", "shapes", "transfers", "service_dates",
     "trips", "stop_times", "service_profiles", "line_calendar",

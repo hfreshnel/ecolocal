@@ -13,7 +13,7 @@ import pyarrow.parquet as pq
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'data/astuce/simulation/frequentation_transports'
-DDL = ROOT / 'sql/fr_07_ridership_passages.sql'
+DDL = ROOT / 'sql/fr_07_ridership_passages_bus_metro.sql'
 START, END = date(2024, 1, 1), date(2024, 1, 7)
 COLS = ['passage_id','date','heure','trip_id','route_id','stop_id','stop_sequence','mode_transport','modele_vehicule','capacite_vehicule','nb_montees']
 

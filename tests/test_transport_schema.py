@@ -38,7 +38,7 @@ def verifier_lot(dossier, cas_particulier=b""):
     rapport = json.loads((dossier / "cleaning_report.json").read_text(encoding="utf-8"))
     assert rapport["statut"] == "succes" and rapport["simulation"] is False
     assert set(rapport["fichiers"]) == set(TABLES)
-    migration = (SQL / "fr_04_transport_schema.sql").read_bytes()
+    migration = (SQL / "fr_04_transport_schema_bus_metro.sql").read_bytes()
     # Les scripts 01-03 s'exécutent uniquement dans une instance vierge sans volume hôte.
     script = [
         b"SET client_min_messages = warning; SET TIME ZONE 'UTC'; SET plpgsql.check_asserts = on;",

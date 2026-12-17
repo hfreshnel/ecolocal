@@ -1,6 +1,6 @@
 # RIVEO · Étape 4 · Modèle PostgreSQL du réseau Astuce
 
-La [migration PostgreSQL 17](../sql/fr_04_transport_schema.sql) prépare l'accueil des [11 Parquet de l'étape 3](nettoyage_astuce.md). Elle crée les structures en une transaction. Elle ne charge aucune donnée et ne lance aucune simulation.
+La [migration PostgreSQL 17](../sql/fr_04_transport_schema_bus_metro.sql) prépare l'accueil des [11 Parquet de l'étape 3](nettoyage_astuce.md). Elle crée les structures en une transaction. Elle ne charge aucune donnée et ne lance aucune simulation.
 
 ## Origine et sens des données
 
@@ -54,7 +54,7 @@ La fonction `transport.service_instant(jour, secondes)` reprend la convention du
 
 ## Chargement de l'étape 5
 
-Sur une base RIVEO contenant déjà `public.venues`, appliquer uniquement `sql/fr_04_transport_schema.sql` avec arrêt à la première erreur. **Ne pas rejouer le script 01 sur une base peuplée**, car il supprime les tables historiques. La migration 04 peut être rejouée sur les objets de même définition. Elle ne corrige pas de schéma préexistant divergent.
+Sur une base RIVEO contenant déjà `public.venues`, appliquer uniquement `sql/fr_04_transport_schema_bus_metro.sql` avec arrêt à la première erreur. **Ne pas rejouer le script 01 sur une base peuplée**, car il supprime les tables historiques. La migration 04 peut être rejouée sur les objets de même définition. Elle ne corrige pas de schéma préexistant divergent.
 
 Le [chargeur de l'étape 5](chargement_astuce.md) vérifie le statut `succes`, la valeur `simulation = false`, la version, les empreintes des sources et les volumes du rapport. En cas de version déjà enregistrée, le chargeur compare le SHA-256 du ZIP. Un contenu différent sous une même version bloque le chargement pour éviter tout mélange.
 

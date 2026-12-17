@@ -10,7 +10,7 @@ from simulation.vehicules import charger_referentiel
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV = ROOT / 'data/astuce/referentiels/capacite_vehicules.csv'
-DDL = ROOT / 'sql/fr_06_vehicle_models.sql'
+DDL = ROOT / 'sql/fr_06_vehicle_models_bus_metro.sql'
 COLS = ('modele_id', 'modele_vehicule', 'mode_transport', 'categorie',
         'capacite_vehicule', 'capacite_assise', 'capacite_debout',
         'admissible_depuis', 'nature_capacite', 'url_source')

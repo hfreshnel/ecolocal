@@ -116,7 +116,7 @@ def load(path):
     if shutil.disk_usage(path).free < MIN_FREE:
         raise RuntimeError('Moins de 15 Gio libres sur le disque du lot')
     load_dotenv('.env')
-    migration = Path(__file__).resolve().parents[1] / 'sql' / 'fr_08_astuce_realtime.sql'
+    migration = Path(__file__).resolve().parents[1] / 'sql' / 'fr_08_astuce_realtime_bus_metro.sql'
     with psycopg.connect(os.environ['PG_DSN']) as conn:
         with conn.cursor() as cur:
             cur.execute('SELECT current_database()')

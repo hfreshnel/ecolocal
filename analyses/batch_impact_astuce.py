@@ -155,7 +155,7 @@ def summary_rows(reports):
 
 def persist(conn, ds, version, selection, source, reports):
     from psycopg.types.json import Jsonb
-    sql_path=Path(__file__).resolve().parents[1]/"sql/fr_10_astuce_impact_evenements.sql"
+    sql_path=Path(__file__).resolve().parents[1]/"sql/fr_10_astuce_impact_evenements_bus_metro.sql"
     result_sha=sha(manifest(source,selection,reports))
     selection_sha=sha(selection)
     with conn.cursor() as cur:
